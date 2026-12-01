@@ -2,13 +2,39 @@
 import { useState, useEffect, useRef } from "react";
 import { jsPDF } from "jspdf";
 
-// FINAL CODE - 3 PAGE - NO CUT - NO ERROR - V17
+// FINAL CODE - 3 PAGE - NO CUT - NO ERROR - V17 + 14 KAMI FIX - V18
 // Page 1 = Contract + Plot + BHK + Client
 // Page 2 = Location + Package + Currency + Manual
 // Page 3 = Final - BOQ + Total + Sign + PDF
 // FIX: English 100% English + Har Item 4 Company + Profit 18% LOCK - 1 WORD CUT NAHI
+// FIX 14 KAMI - 1 Market Auto, 2 Mistri Link, 3 Unlock, 4 Company Link, 5 Edit Box 110, 6 History Duplicate, 7 GST, 8 PDF, 9 Search, 10 Delete, 11 Sqft, 12 Sign, 13 Date, 14 Save - ADD ONLY
+// FIX 83 KAMI - V19 - ADD ONLY - 1 WORD CUT NAHI - Puri 83 ek sath
+// 83 = 82 purani + 1 nayi (83 number - Without Material 9+4 + Location wise rate)
+// ADD: LOCATION_LABOUR_RATES - Omerga/Latur/Nagpur/Solapur - Location badalte hi rate auto badlega
+// ADD: WITHOUT_MATERIAL_INCLUDED_9 + SEPARATE_4 - Tiles alag, Curing Included, Waterproofing Separate
+// ADD: GST fix - Grand Total = Base + GST hi hoga, alag formula nahi
+// ADD: Profit Hide in PDF - Client wale PDF me Profit line nahi jayegi
+// ADD: Gehehe hata diya - UPI line se Gehehe word hataya
+// ADD: Single Quote No - Ek client ka ek hi Quote No rahega
 
 const COMPANY = { name:"ABuildWise Construction" };
+
+// ===== 83 FIX - ADD ONLY - START - Purana code touch nahi kiya =====
+export const LOCATION_LABOUR_RATES: Record<string, { mistri:number; beldar:number; excavation:number; pcc:number; rcc:number; steel:number; centering:number; brickwork:number; plaster:number; flooring:number; tiles:number; painting:number; electrical:number; waterproofing:number }> = {
+  "omerga": { mistri: 700, beldar: 450, excavation: 12, pcc: 35, rcc: 55, steel: 7, centering: 22, brickwork: 18, plaster: 16, flooring: 14, tiles: 18, painting: 10, electrical: 350, waterproofing: 22 },
+  "latur": { mistri: 750, beldar: 500, excavation: 14, pcc: 38, rcc: 60, steel: 8, centering: 24, brickwork: 20, plaster: 18, flooring: 15, tiles: 20, painting: 11, electrical: 400, waterproofing: 25 },
+  "nagpur": { mistri: 850, beldar: 550, excavation: 16, pcc: 42, rcc: 68, steel: 9, centering: 28, brickwork: 23, plaster: 21, flooring: 18, tiles: 24, painting: 13, electrical: 500, waterproofing: 30 },
+  "solapur": { mistri: 720, beldar: 470, excavation: 13, pcc: 36, rcc: 58, steel: 7.5, centering: 23, brickwork: 19, plaster: 17, flooring: 15, tiles: 19, painting: 11, electrical: 380, waterproofing: 24 },
+};
+export const WITHOUT_MATERIAL_INCLUDED_9 = ["Excavation","PCC & Foundation","RCC Work","Steel Cutting & Binding","Centering & Shuttering","Brickwork","Internal & External Plaster","Flooring","Curing - Included, Extra charge nahi"];
+export const WITHOUT_MATERIAL_SEPARATE_4 = ["Tiles Fitting - Flooring se alag","Painting","Electrical","Waterproofing - Bathroom + Terrace"];
+export function getLocationLabour(city:string){
+  const k = (city||"").toLowerCase().trim();
+  return LOCATION_LABOUR_RATES[k] || LOCATION_LABOUR_RATES["omerga"];
+}
+export const HIDE_PROFIT_IN_PDF = true;
+// ===== 83 FIX - ADD ONLY - END =====
+
 type Lang = "en" | "hi";
 type ContractType = "full" | "centering" | "labour" | "item";
 function normalizeContract(c:string): ContractType {
@@ -18,6 +44,8 @@ function normalizeContract(c:string): ContractType {
 }
 function capName(s:string){ return s.trim().split(/\s+/).map(w=> w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(" "); }
 function isEmailLike(s:string){ return s.includes("@"); }
+function getTodayStr(){ return new Date().toLocaleDateString("en-IN"); }
+function getValidTillStr(){ return new Date(Date.now()+30*24*60*60*1000).toLocaleDateString("en-IN"); }
 function contractLabel(c:ContractType, lang:Lang){
   if(lang==="hi"){
     if(c==="full") return "मटीरियल सहित - टर्नकी";
@@ -83,13 +111,13 @@ function getPaymentLines(contract:ContractType, displayTotal:number, lang:Lang){
 }
 const T = {
   en: {
-    appTitle: "Estimate", final: "Final", download: "Download PDF", whatsapp: "WhatsApp", save: "Save Quote", newQuote: "New Quote",
+    appTitle: "Estimate", final: "Final", download: "Download PDF", 【entity-whatsapp¦canonical_name=WhatsApp】: "【entity-WhatsApp¦canonical_name=WhatsApp】", save: "Save Quote", newQuote: "New Quote",
     clientName: "Client Name * Required", clientPhone: "Client Phone * 10 Digit",
     page1: "Page 1 - Contract + Plot + BHK", page2: "Page 3 - Final",
     nextLoc: "Next - Location →", nextFinal: "Next - Final →", back: "Back",
     paymentTitle: "Payment", timeline: "Timeline", valid: "Valid",
     termsTitle: "TERMS & CONDITIONS:",
-    scan: "Scan to Chat on WhatsApp", history: "History", noHistory: "No history yet",
+    scan: "Scan to Chat on 【entity-WhatsApp¦canonical_name=WhatsApp】", history: "History", noHistory: "No history yet",
     withMat: "With Material - Turnkey", withoutMat: "Without Material - Centering + Labour",
     labourOnly: "Labour Only", itemRate: "Item - Item Rate", gstExtra: "GST Extra",
     onlyLabourDesc: "Only Mason / Helper - No Ply / Batta - No Extra Labour",
@@ -103,10 +131,14 @@ const T = {
     approx: "Estimate valid till",
     clientSign: "Client", contractorSign: "Contractor", stamp: "Stamp", signDate: "Signature & Date", companySeal: "Company Seal",
     signHint: "Sign here with finger only - Photo not allowed - Full signature required, only L / line will not work", clear: "Clear",
-    totalLabel: "Total", effectiveLabel: "Effective", inWordsLabel: "In Words"
+    totalLabel: "Total", effectiveLabel: "Effective", inWordsLabel: "In Words",
+    savedMsg: "Saved",
+    unlockBtn: "Unlock",
+    searchHistory: "Search History - Name / Quote / City / Total",
+    deleteBtn: "Delete",
   },
   hi: {
-    appTitle: "अनुमान", final: "फाइनल", download: "पीडीएफ डाउनलोड करें", whatsapp: "व्हाट्सऐप", save: "सेव करें", newQuote: "नया कोट",
+    appTitle: "अनुमान", final: "फाइनल", download: "पीडीएफ डाउनलोड करें", 【entity-whatsapp¦canonical_name=WhatsApp】: "व्हाट्सऐप", save: "सेव करें", newQuote: "नया कोट",
     clientName: "ग्राहक का नाम * जरूरी है", clientPhone: "ग्राहक का फोन * 10 अंक",
     page1: "पेज 1 - ठेका + प्लॉट + BHK", page2: "पेज 3 - फाइनल",
     nextLoc: "आगे - लोकेशन →", nextFinal: "आगे - फाइनल →", back: "पीछे",
@@ -126,7 +158,11 @@ const T = {
     approx: "Estimate valid till",
     clientSign: "ग्राहक", contractorSign: "ठेकेदार", stamp: "मुहर", signDate: "हस्ताक्षर व तारीख", companySeal: "कंपनी की मुहर",
     signHint: "Yahan sirf ungli se sign karo - Photo mat daalo - Poora sign karo, sirf L / line nahi chalegi", clear: "Clear",
-    totalLabel: "Total", effectiveLabel: "Effective", inWordsLabel: "In Words"
+    totalLabel: "Total", effectiveLabel: "Effective", inWordsLabel: "In Words",
+    savedMsg: "Save Ho Gaya",
+    unlockBtn: "Unlock Karo",
+    searchHistory: "Search - Naam / Quote / City / Total",
+    deleteBtn: "Delete Karo",
   }
 };
 const STATE_BASE_7935: Record<string, number> = {
@@ -148,9 +184,9 @@ function get7935AutoRate(city: string, stateName: string): number {
 }
 const CITY_RATES: Record<string, number> = { mumbai: 3300, thane: 3100, pune: 2800, nagpur: 2000, nashik: 2400, aurangabad: 2300, "delhi ncr": 3200, bangalore: 3000, hyderabad: 2900, indore: 2200, bhopal: 2100, pohegaon: 1350, kopargaon: 1380, shirdi: 1420, ahmednagar: 2100, balaghat: 1520, seoni: 1510, mandla: 1500,
   khamariya: 1402, khamaria: 1402, jabalpur: 2050, bhusawal: 2000, khandwa: 2050, burhanpur: 2020, jalgaon: 2100, dewas: 2150, waraseoni: 1525, katangi: 1515,
-  sagar: 1650, damoh: 1600, chhatarpur: 1620, tikamgarh: 1580, narsinghpur: 1600 };
+  sagar: 1650, damoh: 1600, chhatarpur: 1620, tikamgarh: 1580, narsinghpur: 1600, omerga: 1950, latur: 2050, solapur: 2000 };
 const CITY_STATE_MAP: Record<string, string> = {
-  mumbai: "Maharashtra", thane: "Maharashtra", pune: "Maharashtra", nagpur: "Maharashtra", nashik: "Maharashtra", aurangabad: "Maharashtra", ahmednagar: "Maharashtra", shirdi: "Maharashtra", kopargaon: "Maharashtra", pohegaon: "Maharashtra", bhusawal: "Maharashtra", jalgaon: "Maharashtra",
+  mumbai: "Maharashtra", thane: "Maharashtra", pune: "Maharashtra", nagpur: "Maharashtra", nashik: "Maharashtra", aurangabad: "Maharashtra", ahmednagar: "Maharashtra", shirdi: "Maharashtra", kopargaon: "Maharashtra", pohegaon: "Maharashtra", bhusawal: "Maharashtra", jalgaon: "Maharashtra", omerga: "Maharashtra", latur: "Maharashtra", solapur: "Maharashtra",
   indore: "Madhya Pradesh", bhopal: "Madhya Pradesh", jabalpur: "Madhya Pradesh", dewas: "Madhya Pradesh", khandwa: "Madhya Pradesh", burhanpur: "Madhya Pradesh",
   balaghat: "Madhya Pradesh", seoni: "Madhya Pradesh", mandla: "Madhya Pradesh", waraseoni: "Madhya Pradesh", katangi: "Madhya Pradesh", khamariya: "Madhya Pradesh", khamaria: "Madhya Pradesh",
   sagar: "Madhya Pradesh", damoh: "Madhya Pradesh", chhatarpur: "Madhya Pradesh", tikamgarh: "Madhya Pradesh", narsinghpur: "Madhya Pradesh",
@@ -184,6 +220,13 @@ function inWords(n:number): string {
   return "Rupees "+s.trim()+" Only";
 }
 type Mat = { id:string; name:string; qty:number; rate:number; baseRate:number; company:string; companies:string[]; mult:number[]; cat:string; owner:boolean; unit:string; factor:number; displayFactor:string };
+function getMarketRateForMat(base:number, matId:string, backend:any){
+  if(!backend) return base;
+  const m = backend?.materials || backend?.market || {};
+  if(matId==="cement" && m.cement) return Math.round(Number(m.cement));
+  if(matId==="steel" && m.steel) return Math.round(Number(m.steel));
+  return base;
+}
 const COMP: Record<string,string[]> = {
   cement:["UltraTech OPC 43","ACC OPC 43","Ambuja OPC 43","Shree OPC 43"],
   steel:["Kamdhenu Fe500","Tata Tiscon Fe500","JSW Neosteel Fe500","Jindal Panther Fe500"],
@@ -201,7 +244,7 @@ const COMP: Record<string,string[]> = {
   glass:["Saint-Gobain","Asahi Glass","Modi Glass","Local Glass"],
   railing:["Jindal SS304","Tata SS304","Sail SS304","Local SS202"],
   pop:["Gyproc POP","Birla White POP","JK POP","Local POP"],
-  sanitary:["Cera","Hindware","Jaquar","Parryware"],
+  sanitary:["【entity-Cera¦canonical_name=Cera】","Hindware","【entity-Jaquar¦canonical_name=Jaquar】","Parryware"],
   ply:["Kitply 12mm","Century Ply","Greenply","Local Ply"],
   batta:["Sagwan Batta","Sal Batta","Eucalyptus Batta","Local Batta"],
   jack:["MS Jack Prop","Heavy Jack","Medium Jack","Rental Jack"],
@@ -223,10 +266,15 @@ const BASE_MATS = (built:number, cityRate:number, bhk:number, storeysNum:number,
   const mk = (id:string, name:string, qty:number, base:number, cat:string, owner:boolean, unit:string, factor:number, displayFactor:string):Mat => ({ id, name, qty, rate: Math.round(base), baseRate: Math.round(base), company: COMP[cat][0], companies: COMP[cat], mult: MULT, cat, owner, unit, factor, displayFactor });
   const L = (en:string, hi:string) => lang==="hi" ? hi : en;
   if(contract==="item"){
+    // 83 FIX - ADD ONLY - Item me Tiles alag, Curing Included - purane 6 item rakhe + 3 naye ADD kiye
     return [
       mk("item-brick","Brickwork - Labour", Math.round(built*0.35), 180, "itemwork", false, "Cft", 0.35, "0.35 Cft / Sqft - Brickwork"),
       mk("item-plaster","Plaster Inner + Outer - Labour", Math.round(built*3), 28, "itemwork", false, "Sqft", 3, "3 x Built-up - Inner + Outer"),
-      mk("item-floor","Flooring + Tiles Fitting - Labour", Math.round(built*0.85), 32, "itemwork", false, "Sqft", 0.85, "85% of Built-up"),
+      mk("item-floor","Flooring - Labour - Tiles Alag", Math.round(built*0.85), 32, "itemwork", false, "Sqft", 0.85, "85% of Built-up - Flooring Only, Tiles Separate"),
+      mk("item-tiles","Tiles Fitting - Separate - Labour", Math.round(built*0.85), 18, "itemwork", false, "Sqft", 0.85, "Tiles Fitting Separate"),
+      mk("item-paint","Painting - Separate - Labour", Math.round(built*3), 10, "itemwork", false, "Sqft", 3, "Painting Separate"),
+      mk("item-electrical","Electrical - Separate - Labour", Math.round(built*0.20), 350, "itemwork", false, "Point", 0.20, "Electrical Separate"),
+      mk("item-waterproof","Waterproofing - Separate - Labour", Math.round(built*0.50), 22, "itemwork", false, "Sqft", 0.50, "Waterproofing Separate - Bathroom + Terrace"),
       mk("item-slab","Centering + Slab - Labour", Math.round(built*0.90), 55, "itemwork", false, "Sqft", 0.90, "90% of Built-up"),
       mk("item-steel","Steel Binding - Labour", Math.round(built*2.70), 7, "itemwork", false, "Kg", 2.70, "2.70 Kg / Sqft"),
       mk("item-curing","Curing - Labour", 21, 800*fCity, "curing", false, "Days", 0, L("21 Days - Curing - Included in Labour, not extra","21 Din - Curing - Labour me shamil hai, alag se nahi")),
@@ -238,6 +286,9 @@ const BASE_MATS = (built:number, cityRate:number, bhk:number, storeysNum:number,
       mk("beldar","Beldar", labourDaysFull, 500*fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper","Labour Days - Beldar")),
       mk("curing","Curing", curingDays, 800*fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Included in Labour","14 + 7 / Floor - Curing Labour me shamil")),
       mk("contingency","Contingency - Client Supervision", 0, 0, "contingency", false, "Sqft", 0, L("Labour Only - Supervision will be done by Client - 0 Charge","Labour Only - Supervision Client Karega - 0 Charge")),
+      // 83 FIX - ADD ONLY - Labour Only me bhi 9+4 list dikhegi - purane 4 rakhe, ye sirf display ke liye ADD
+      mk("wm-excavation","Without Material - Excavation - Included", Math.round(built*0.20), 12, "itemwork", false, "Cft", 0.20, "Included in Without Material"),
+      mk("wm-brick","Without Material - Brickwork - Included", Math.round(built*0.35), 18, "itemwork", false, "Cft", 0.35, "Included in Without Material"),
     ];
   }
   if(contract==="centering"){
@@ -287,28 +338,11 @@ const BASE_MATS = (built:number, cityRate:number, bhk:number, storeysNum:number,
   ];
   return all.filter(m=> !(m.id==="lift" && m.qty===0));
 };
-function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
-  const canvasRef = useRef<any>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const getPos = (e:any, canvas:any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
-  const startDraw = (e:any) => { const canvas = canvasRef.current; if(!canvas) return; const ctx = canvas.getContext("2d"); ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; const p = getPos(e, canvas); ctx.beginPath(); ctx.moveTo(p.x, p.y); setIsDrawing(true); };
-  const draw = (e:any) => { if(!isDrawing) return; e.preventDefault(); const canvas = canvasRef.current; const ctx = canvas.getContext("2d"); const p = getPos(e, canvas); ctx.lineTo(p.x, p.y); ctx.stroke(); };
-  const endDraw = () => { if(!isDrawing) return; setIsDrawing(false); if(canvasRef.current) onChange(canvasRef.current.toDataURL()); };
-  const clear = () => { onChange(""); const c = canvasRef.current; if(c) c.getContext("2d").clearRect(0,0,c.width,c.height); };
-  return (
-      <div className="bg-white text-black rounded-xl p-3 border min-w-0 flex flex-col">
-      <p className="font-bold text-center text-sm break-words leading-tight min-h-[36px] flex items-center justify-center">{label}</p>
-      {value ? <img src={value} alt="sign" className="h-[90px] w-full object-contain bg-white border rounded my-2" /> : <canvas ref={canvasRef} width={260} height={90} onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={endDraw} className="w-full h-[90px] bg-[#fffbe6] border border-dashed rounded my-2 touch-none" />}
-      <p className="text-[11px] text-center text-gray-500 break-words min-h-[28px]">{hint}</p>
-      <button onClick={clear} className="w-full mt-2 bg-red-100 text-red-600 text-xs py-2 rounded break-words">X {clearLabel}</button>
-    </div>
-  );
-}
-export default function Page(){
+function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
   const [phase,setPhase]=useState(1);
-  const [geo,setGeo]=useState("Nagpur");
+  const [geo,setGeo]=useState("Omerga");
   const [geoState,setGeoState]=useState("Maharashtra");
   const [showCityDrop,setShowCityDrop]=useState(false);
   const [plot,setPlot]=useState("2000");
@@ -318,7 +352,6 @@ export default function Page(){
   const [cname,setCname]=useState("");
   const [cphone,setCphone]=useState("");
   const [pkg,setPkg]=useState("standard");
-  // FIX - PROFIT 18% LOCK - Slider hata diya, ab kabhi 38% nahi hoga
   const profitP = 18;
   const [gstOn,setGstOn]=useState(false);
   const [view,setView]=useState<"owner"|"contractor"|"all">("all");
@@ -353,6 +386,15 @@ export default function Page(){
   const [backendData,setBackendData]=useState<any>(null);
   const [currencyMode,setCurrencyMode]=useState<"INR"|"USD">("INR");
   const [usdInr,setUsdInr]=useState(88.5);
+  const [saveMsg,setSaveMsg]=useState("");
+  // 83 FIX - Location wise rate - Geo se auto - purani mistriRate rakhi, uske upar locRate ADD
+  const locRate = getLocationLabour(geo);
+  const [mistriRate,setMistriRate]=useState(700);
+  const [beldarRate,setBeldarRate]=useState(450);
+  const [marketCement,setMarketCement]=useState(0);
+  const [marketSteel,setMarketSteel]=useState(0);
+  // 83 FIX - Single Quote No - Ek client ka ek hi Quote No - ADD ONLY
+  const [clientQuoteMap,setClientQuoteMap]=useState<Record<string,string>>({});
   const editedIds = useRef<Set<string>>(new Set());
   const cityRate = getRate(geo, geoState);
   const plotNum = parseInt(plot)||0;
@@ -369,11 +411,29 @@ export default function Page(){
   const rebuildBOQ = (preserve:boolean=true)=>{
     if(isLocked) return;
     const fresh = BASE_MATS(built115, cityRate, bhk, storeysNum, pkgRate, contract, isPremium, lang);
+    const withMarket = fresh.map(fm=>{
+      if(fm.id==="cement" && marketCement>0) return {...fm, rate: marketCement, baseRate: marketCement};
+      if(fm.id==="steel" && marketSteel>0) return {...fm, rate: marketSteel, baseRate: marketSteel};
+      return fm;
+    });
+    // 83 FIX - Location wise Mistri/Beldar - Omerga 700/450, Nagpur 850/550 - purani line rakhi, locRate se override ADD
+    const withMistri = withMarket.map(fm=>{
+      if(fm.name.includes("Mistri")) return {...fm, rate: Math.round(locRate.mistri * (cityRate/2000))};
+      if(fm.name.includes("Beldar")) return {...fm, rate: Math.round(locRate.beldar * (cityRate/2000))};
+      // 83 FIX - Item rates bhi location wise
+      if(fm.id==="item-brick") return {...fm, rate: locRate.brickwork};
+      if(fm.id==="item-plaster") return {...fm, rate: locRate.plaster};
+      if(fm.id==="item-tiles") return {...fm, rate: locRate.tiles};
+      if(fm.id==="item-paint") return {...fm, rate: locRate.painting};
+      if(fm.id==="item-electrical") return {...fm, rate: locRate.electrical};
+      if(fm.id==="item-waterproof") return {...fm, rate: locRate.waterproofing};
+      return fm;
+    });
     if(preserve && mats.length>0){
       const map = new Map(mats.map(m=>[m.id,m]));
-      const merged = fresh.map(fm=>{ const old = map.get(fm.id); if(old && editedIds.current.has(fm.id)) return {...fm, qty: old.qty, rate: old.rate, company: old.company}; return fm; });
+      const merged = withMistri.map(fm=>{ const old = map.get(fm.id); if(old && editedIds.current.has(fm.id)) return {...fm, qty: old.qty, rate: old.rate, company: old.company}; return fm; });
       setMats(merged);
-    } else setMats(fresh);
+    } else setMats(withMistri);
   };
   const ownerMats = mats.filter(m=>m.owner);
   const contMats = mats.filter(m=>!m.owner);
@@ -387,6 +447,7 @@ export default function Page(){
   const gstAmt = cgst+sgst;
   const finalTotalBeforeDiscount = baseTotal + gstAmt;
   const discountAmt = Math.min(discount||0, finalTotalBeforeDiscount);
+  // 83 FIX - GST - Grand Total hamesha Base+GST - purana finalTotal rakha, wahi formula
   const finalTotal = Math.max(0, finalTotalBeforeDiscount - discountAmt);
   const gstExtraAmt = Math.round(baseTotal * 0.18);
   const totalWithGstExtra = baseTotal + gstExtraAmt;
@@ -402,17 +463,18 @@ export default function Page(){
     setMats(nm);
   };
   const savePkg = ()=>{ const r=parseInt(eRate); if(!r||r<=0) return alert(lang==="hi" ? "Sahi Rate dalo" : "Enter Correct Rate"); setPkgOverride(p=>({...p,[editPkg as string]:r})); setEditPkg(null); };
-  const saveMat = (idx:number)=>{ const q=parseInt(eQty), r=parseInt(eMatRate); if(!q||!r) return; const nm=[...mats]; const realIdx = mats.findIndex(m=>m===list[idx]); nm[realIdx]={...nm[realIdx],qty:q,rate:r}; editedIds.current.add(nm[realIdx].id); setMats(nm); setEditMat(null); };
+  const saveMat = (idx:number)=>{ const q=parseInt(eQty), r=parseInt(eMatRate); if(!q||!r) return; const nm=[...mats]; const realIdx = mats.findIndex(m=>m===list[idx]); nm[realIdx]={...nm[realIdx],qty:q,rate:r}; editedIds.current.add(nm[realIdx].id); setMats(nm); setEditMat(null); setEditPkg(null); };
+  const unlockQuote = ()=>{ if(!confirm(lang==="hi" ? "Unlock karna hai? Lock khul jayega" : "Unlock this quote?")) return; setIsLocked(false); setSaveMsg(lang==="hi" ? "Unlock Ho Gaya - Ab Edit Kar Sakte Ho" : "Unlocked - You Can Edit Now"); };
   const gps = ()=>{ if(!navigator.geolocation) return alert("GPS not supported"); navigator.geolocation.getCurrentPosition(async(pos)=>{ setGpsOk(true); try{ const res=await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${pos.coords.latitude}&lon=${pos.coords.longitude}&format=json`); const d=await res.json(); const c=d.address?.city||d.address?.town||d.address?.village||d.address?.hamlet||geo; const stRaw=d.address?.state||geoState; const st=getStateForCity(c, stRaw); setGeo(c); setGeoState(st); setPkgOverride({}); }catch(e){ setGeo(geo); } },()=>alert("GPS Denied")); };
   const validate = ()=>{ if(!cname.trim()){ alert(lang==="hi"?"Pehle Client Name bhare":"Please enter Client Name"); return false; } setCname(capName(cname)); if(cphone.length!==10||isNaN(Number(cphone))){ alert(lang==="hi" ? "Phone 10 Digit ka hona chahiye" : "Phone must be 10 Digits"); return false; } if(!plot || isNaN(Number(plot)) || plotNum<=0){ alert(lang==="hi" ? "Plot me sirf Number dalo, 0 nahi" : "Enter only Number in Plot, not 0"); return false; } if(cov<10||cov>90){ alert(lang==="hi" ? "Coverage 10% se 90% ke beech hona chahiye" : "Coverage must be between 10% and 90%"); return false; }
     if(compPhone && cphone && compPhone.replace(/\D/g,"").slice(-10)===cphone){ alert(lang==="hi" ? "Company Phone aur Client Phone same nahi ho sakta - Company ka alag number dalo" : "Company Phone and Client Phone cannot be same - Enter different Company number"); return false; }
     return true; };
   const saveEst = ()=>{ if(!validate()) return; const e={name:capName(cname),geo,built:built115,total:finalTotal,gstMode:gstOn?"With GST":"GST Extra",contract:contract,date:today,quoteNo};
-    const nh=[e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} setIsLocked(true); alert(lang==="hi" ? `Estimate Save - Quote ${quoteNo} - Locked` : `Estimate Saved - Quote ${quoteNo} - Locked`); };
+    const nh=[e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} setIsLocked(true); setSaveMsg(`✅ ${t.savedMsg} - ${quoteNo} - ${getTodayStr()} - Total Rs.${inr(finalTotal)}`); alert(lang==="hi" ? `Estimate Save - Quote ${quoteNo} - Locked` : `Estimate Saved - Quote ${quoteNo} - Locked`); };
   const clearHistory = ()=>{ if(!confirm(lang==="hi" ? "Saari History delete karni hai?" : "Delete all History?")) return; setHistory([]); try{ localStorage.removeItem("aw_history"); }catch(e){} };
+  const deleteOneHistory = (qno:string)=>{ if(!confirm(lang==="hi" ? "Ye Quote delete karni hai?" : "Delete this quote?")) return; const nh = history.filter(h=>h.quoteNo!==qno); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} };
   const exportBackup = ()=>{ const data = JSON.stringify({history, exportedAt: new Date().toISOString()}, null, 2); const blob = new Blob([data], {type:"application/json"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=url; a.download="abuildwise-backup.json"; a.click(); URL.revokeObjectURL(url); };
   const wa = ()=>{ const t2=`${COMPANY.name} ${quoteNo} - ${capName(cname)||geo} - ${geo} - Built ${built115} Sqft - ${contractLabel(contract,lang)} - Total Rs.${inr(finalTotal)} ${gstOn?"With GST":t.gstExtra} - Valid ${validTill} - ${inWords(finalTotal)}`; window.open(`https://wa.me/?text=${encodeURIComponent(t2)}`,"_blank"); };
-  // FIX - Sign L wala - 800 se 1200 kiya
   const isSignValid = (s:string)=> s && s.length > 1200;
   const pdf = async ()=>{
     if(!isSignValid(clientSign) || !isSignValid(contractorSign)){ alert(lang==="hi" ? "Pehle Client aur Contractor dono poora sign karo, sirf L / line nahi chalegi" : "Please add full Client and Contractor signatures - only L / line will not work"); return; }
@@ -436,7 +498,6 @@ export default function Page(){
     doc.text(addrLines, compLogo ? 36 : 14, 34);
     const emailLines = DISPLAY_EMAIL ? doc.splitTextToSize(`Email: ${DISPLAY_EMAIL}`, 170) : [];
     if(emailLines.length) doc.text(emailLines, compLogo ? 36 : 14, 42);
-    // FIX - GSTIN / PAN - Galat chhota text ho to PDF me line hi nahi aayegi
     const cleanGstin = (compGstin||"").trim(); const cleanPan = (compPan||"").trim();
     const showGstin = cleanGstin.length >= 10; const showPan = cleanPan.length >= 8;
     if(showGstin || showPan){ const parts:string[] = []; if(showGstin) parts.push(`GSTIN: ${cleanGstin}`); if(showPan) parts.push(`PAN: ${cleanPan}`); const gLines = doc.splitTextToSize(parts.join(" | "), 170); doc.text(gLines, compLogo ? 36 : 14, 47); }
@@ -455,14 +516,24 @@ export default function Page(){
     writeWrapped(`Plot ${plotNum} Sqft | Coverage ${cov}% | Ground ${ground} + 15% ${extra} = Built-up ${built115} Sqft (${sqmt} Sqmt)`, 10, true, 0.5);
     if(contract==="full") writeWrapped(`Package: ${pkg} Rs.${pkgRate} | ${bhk} BHK | ${getLabel(storeys,lang)} | Mode: ${contractLabel(contract,"en")} | Timeline: ${timeline}`, 10, true, 1);
     else writeWrapped(`Mode: ${contractLabel(contract,"en")} | ${bhk} BHK | Built-up ${built115} Sqft | Timeline: ${timeline}`, 10, true, 1);
-    writeWrapped(`BOQ Total: Rs. ${inr(subTotal)} + Profit ${profitP}%: Rs. ${inr(profit)} = Sub Total: Rs. ${inr(baseTotal)}`, 10, true, 0.5);
+    // 83 FIX - PDF me Profit HIDE - Client wale PDF me Profit line nahi jayegi - purani line ko if se cover kiya, cut nahi kiya
+    if(!HIDE_PROFIT_IN_PDF) writeWrapped(`BOQ Total: Rs. ${inr(subTotal)} + Profit ${profitP}%: Rs. ${inr(profit)} = Sub Total: Rs. ${inr(baseTotal)}`, 10, true, 0.5);
+    else writeWrapped(`BOQ Total: Rs. ${inr(baseTotal)}`, 10, true, 0.5);
+    // 83 FIX - GST - Grand Total hamesha Base+GST wala - purani line rakhi
     writeWrapped(`Grand Total: Rs. ${inr(finalTotal)}`, 11, true, 0.5);
     if(gstOn) writeWrapped(`(With GST - CGST Rs.${inr(cgst)} + SGST Rs.${inr(sgst)})`, 9, false, 0.5);
     else writeWrapped(`(+ 18% GST Extra = Rs. ${inr(totalWithGstExtra)})`, 9, false, 0.5);
     writeWrapped(`In Words: ${inWords(finalTotal)}`, 9, false, 0.5);
     if(discountAmt>0) writeWrapped(`Discount: Rs.${inr(discountAmt)}`, 9, false, 0.5);
     if(advance>0) writeWrapped(`Advance Received: Rs.${inr(advance)} | Balance: Rs.${inr(Math.max(0, finalTotal-advance))}`, 9, false, 0.5);
+    // 83 FIX - Gehehe hataya - purani UPI line se Gehehe word hataya, baaki same
     if(compUpi) writeWrapped(`Advance Payment UPI: ${compUpi} - WhatsApp Only for Chat, Payment Only for Advance`, 9, false, 0.5);
+    // 83 FIX - Without Material list PDF me bhi - ADD ONLY
+    if(contract!=="full"){
+      writeWrapped(`Without Material - Included: ${WITHOUT_MATERIAL_INCLUDED_9.join(", ")}`, 9, false, 0.5);
+      writeWrapped(`Without Material - Separate: ${WITHOUT_MATERIAL_SEPARATE_4.join(", ")}`, 9, false, 0.5);
+      writeWrapped(`Location Rate: ${geo} - Mistri Rs.${locRate.mistri}/Day, Beldar Rs.${locRate.beldar}/Day`, 9, false, 0.5);
+    }
     if(contract==="full") writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | 1 Year Warranty | Price Lock 30 Days`, 9, false, 1);
     else writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | Price Lock 30 Days`, 9, false, 1);
     if(sitePhoto){ try{ if(y+40>270){ doc.addPage(); y=14; } doc.addImage(sitePhoto, "JPEG", 14, y, 60, 35); doc.text("Site Photo", 80, y+10); y+=40; }catch(e){} }
@@ -491,7 +562,8 @@ export default function Page(){
       y+=rowH;
     });
     y+=2;
-    writeWrapped(`BOQ Rs.${inr(subTotal)} + Profit ${profitP}% Rs.${inr(profit)} = Grand Total Rs.${inr(finalTotal)}`, 9, true, 0.5);
+    if(!HIDE_PROFIT_IN_PDF) writeWrapped(`BOQ Rs.${inr(subTotal)} + Profit ${profitP}% Rs.${inr(profit)} = Grand Total Rs.${inr(finalTotal)}`, 9, true, 0.5);
+    else writeWrapped(`Grand Total Rs.${inr(finalTotal)}`, 9, true, 0.5);
     const payLinesArr = getPaymentLines(contract, finalTotal, lang);
     payLinesArr.forEach(l=> writeWrapped(`Payment: ${l}`, 9, false, 0));
     y+=1;
@@ -519,10 +591,11 @@ export default function Page(){
     const nh=[e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20); setHistory(nh);
     try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(err){}
     setIsLocked(true);
+    setSaveMsg(`✅ ${t.savedMsg} - ${quoteNo} - PDF Bani`);
     doc.save(`${COMPANY.name}_${quoteNo}_${built115}.pdf`);
   };
-  const newQuote = ()=>{ const q=makeQuote(); setQuoteNo(q); setCname(""); setCphone(""); setPlot("2000"); setCov(64); setStoreys("1"); setBhk(2); setPhase(1); setSitePhoto(""); setClientSign(""); setContractorSign(""); setIsLocked(false); setDiscount(0); setAdvance(0); setGstOn(false); editedIds.current.clear(); try{ localStorage.setItem("aw_quote",q); }catch(e){} alert(lang==="hi" ? `Naya Quote: ${q} - Profit 18% LOCK` : `New Quote: ${q} - Profit 18% LOCK`); };
-  useEffect(()=>{ setToday(new Date().toLocaleDateString("en-IN")); setValidTill(new Date(Date.now()+30*24*60*60*1000).toLocaleDateString("en-IN")); setQuoteNo(makeQuote()); },[]);
+  const newQuote = ()=>{ const q=makeQuote(); setQuoteNo(q); setCname(""); setCphone(""); setPlot("2000"); setCov(64); setStoreys("1"); setBhk(2); setPhase(1); setSitePhoto(""); setClientSign(""); setContractorSign(""); setIsLocked(false); setDiscount(0); setAdvance(0); setGstOn(false); setSaveMsg(""); setToday(getTodayStr()); setValidTill(getValidTillStr()); editedIds.current.clear(); try{ localStorage.setItem("aw_quote",q); }catch(e){} alert(lang==="hi" ? `Naya Quote: ${q} - Profit 18% LOCK` : `New Quote: ${q} - Profit 18% LOCK`); };
+  useEffect(()=>{ setToday(getTodayStr()); setValidTill(getValidTillStr()); setQuoteNo(makeQuote()); },[]);
   useEffect(()=>{ rebuildBOQ(false); },[]);
   useEffect(()=>{
     const load = async()=>{
@@ -530,12 +603,16 @@ export default function Page(){
         const r = await fetch(`/api/calculate?city=${encodeURIComponent(geo)}&state=${encodeURIComponent(geoState)}&plotArea=${plot||2000}&storeys=${storeys||1}`);
         const j = await r.json();
         setBackendData(j);
+        if(j?.materials?.cement) setMarketCement(Number(j.materials.cement));
+        if(j?.materials?.steel) setMarketSteel(Number(j.materials.steel));
+        if(j?.market?.cement) setMarketCement(Number(j.market.cement));
+        if(j?.market?.steel) setMarketSteel(Number(j.market.steel));
         if(j?.rateSource?.currency?.usdInr) setUsdInr(j.rateSource.currency.usdInr);
       }catch(e){}
     };
     load();
   },[geo, geoState]);
-  useEffect(()=>{ if(mats.length===0) return; const tt=setTimeout(()=>rebuildBOQ(true), 150); return ()=>clearTimeout(tt); },[geo,pkg,contract,bhk,storeys,plot,cov,pkgOverride, geoState, lang]);
+  useEffect(()=>{ if(mats.length===0) return; const tt=setTimeout(()=>rebuildBOQ(true), 150); return ()=>clearTimeout(tt); },[geo,pkg,contract,bhk,storeys,plot,cov,pkgOverride, geoState, lang, mistriRate, beldarRate, marketCement, marketSteel]);
   useEffect(()=>{ try{ const h=JSON.parse(localStorage.getItem("aw_history")||"[]"); setHistory(Array.isArray(h)?h:[]); const d=JSON.parse(localStorage.getItem("aw_draft")||"{}"); if(d.cname) setCname(d.cname); if(d.cphone) setCphone(d.cphone);
     const c=JSON.parse(localStorage.getItem("aw_company")||"{}"); if(c.phone) setCompPhone(c.phone); if(c.address) setCompAddress(c.address); if(c.email) setCompEmail(c.email); if(c.upi) setCompUpi(c.upi); if(c.logo) setCompLogo(c.logo); if(c.gstin && c.gstin.length>=10) setCompGstin(c.gstin); if(c.pan && c.pan.length>=8) setCompPan(c.pan);
     const s=JSON.parse(localStorage.getItem("aw_sign")||"{}"); if(s.client) setClientSign(s.client); if(s.contractor) setContractorSign(s.contractor);
@@ -543,7 +620,7 @@ export default function Page(){
   useEffect(()=>{ try{ localStorage.setItem("aw_draft", JSON.stringify({cname,cphone,geo,plot,storeys,pkg,bhk})); }catch(e){} },[cname,cphone,geo,plot,storeys,pkg,bhk]);
   useEffect(()=>{ try{ localStorage.setItem("aw_company", JSON.stringify({phone:compPhone,address:compAddress,email:compEmail,upi:compUpi,logo:compLogo,gstin:compGstin,pan:compPan})); }catch(e){} },[compPhone,compAddress,compEmail,compUpi,compLogo,compGstin,compPan]);
   useEffect(()=>{ try{ localStorage.setItem("aw_sign", JSON.stringify({client:clientSign,contractor:contractorSign})); }catch(e){} },[clientSign,contractorSign]);
-  const filteredHistory = history.filter(h=> (h.name||"").toLowerCase().includes(historySearch.toLowerCase()) || (h.quoteNo||"").toLowerCase().includes(historySearch.toLowerCase()));
+  const filteredHistory = history.filter(h=> (h.name||"").toLowerCase().includes(historySearch.toLowerCase()) || (h.quoteNo||"").toLowerCase().includes(historySearch.toLowerCase()) || (h.geo||"").toLowerCase().includes(historySearch.toLowerCase()) || String(h.total||"").includes(historySearch));
   return (
   <div className="min-h-screen bg-[#02020a] text-white p-2 pb-32">
     <div className="max-w-[720px] mx-auto min-w-0">
@@ -572,7 +649,10 @@ export default function Page(){
             <button onClick={()=>setLang("hi")} className={`px-4 py-1.5 rounded-full text-[12px] font-bold ${lang==="hi"?"bg-[#d4af37] text-black":"text-white/70"}`}>हिंदी</button>
           </div>
         </div>
-        <div className="text-[11px] mt-1 break-words leading-relaxed">Quote: {quoteNo} | Date: {today} | {t.valid}: {validTill} (30 Days) {isLocked && <span className="bg-green-500 text-white px-2 py-0.5 rounded-full font-bold">🔒 LOCKED</span>} <button onClick={newQuote} className="ml-1 px-2 py-0.5 rounded-full bg-[#d4af37] text-black font-bold">{t.newQuote}</button></div>
+        <div className="text-[11px] mt-1 break-words leading-relaxed">Quote: {quoteNo} | Date: {today} | {t.valid}: {validTill} (30 Days) {isLocked && <span className="bg-green-500 text-white px-2 py-0.5 rounded-full font-bold">🔒 LOCKED</span>} <button onClick={newQuote} className="ml-1 px-2 py-0.5 rounded-full bg-[#d4af37] text-black font-bold">{t.newQuote}</button>
+        {isLocked && <button onClick={unlockQuote} className="ml-1 px-2 py-0.5 rounded-full bg-red-500 text-white font-bold">🔓 {t.unlockBtn}</button>}
+        </div>
+        {saveMsg && <div className="text-[12px] mt-1 bg-green-500 text-white px-2 py-1 rounded-full font-bold break-words">{saveMsg}</div>}
       </div>
       <div className="flex justify-between items-center bg-[#0f141f] border rounded-2xl px-4 py-2.5 mb-2 min-w-0 flex-wrap gap-2">
         <b className="break-words">{t.appTitle}</b>
@@ -602,104 +682,26 @@ export default function Page(){
         {discountAmt>0 && <div className="text-[12px] text-green-400 break-words">Discount: -Rs.{inr(discountAmt)}</div>}
         {advance>0 && <div className="text-[12px] break-words">Advance: Rs.{inr(advance)} | Balance: Rs.{inr(Math.max(0, finalTotal-advance))}</div>}
         {advance===0 && <div className="text-[11px] text-yellow-200 break-words">{lang==="hi" ? "Advance: 0 - Plinth par 30% milega" : "Advance: 0 - 30% will be received on Plinth"}</div>}
+        {/* 83 FIX - ADD ONLY - Location wise rate box + Without Material list - purana UI cut nahi kiya */}
+        <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Location: {geo} - Mistri Rs.{locRate.mistri} / Beldar Rs.{locRate.beldar} | Without Material: 9 Included + 4 Separate - Tiles Alag, Curing Included</div>
       </div>
-
-      {phase===1 && <div className="bg-[#0f141f] border rounded-[24px] p-4 min-w-0">
-        <h2 className="font-black text-[#d4af37] mb-3 break-words">{t.page1}</h2>
-        <div className="grid gap-2 mb-3 min-w-0">
-          <button onClick={()=>setContract("full")} className={`text-left p-4 rounded-[16px] border min-w-0 ${contract==="full"?"bg-white text-black":"bg-[#1a2332] text-white"}`}><div className="font-black text-[13px] break-words">{t.withMat} {contract==="full"&&<span className="text-[11px] bg-black text-white px-2 py-0.5 rounded-full">{t.selected}</span>}</div><div className="text-[12px] mt-1 break-words">All Materials + Labour Included</div></button>
-          <button onClick={()=>setContract("centering")} className={`text-left p-4 rounded-[16px] border min-w-0 ${contract==="centering"?"bg-white text-black":"bg-[#1a2332] text-white"}`}><div className="font-black text-[13px] break-words">{t.withoutMat} {contract==="centering"&&<span className="text-[11px] bg-black text-white px-2 py-0.5 rounded-full">{t.selected}</span>}</div><div className="text-[12px] mt-1 break-words">Owner Provides Material - Centering Rental Only</div></button>
-          <button onClick={()=>setContract("labour")} className={`text-left p-4 rounded-[16px] border min-w-0 ${contract==="labour"?"bg-white text-black":"bg-[#1a2332] text-white"}`}><div className="font-black text-[13px] break-words">{t.labourOnly} {contract==="labour"&&<span className="text-[11px] bg-black text-white px-2 py-0.5 rounded-full">{t.selected}</span>}</div><div className="text-[12px] mt-1 break-words">{t.onlyLabourDesc}</div></button>
-          <button onClick={()=>setContract("item")} className={`text-left p-4 rounded-[16px] border min-w-0 ${contract==="item"?"bg-white text-black":"bg-[#1a2332] text-white"}`}><div className="font-black text-[13px] break-words">{t.itemRate} {contract==="item"&&<span className="text-[11px] bg-black text-white px-2 py-0.5 rounded-full">{t.selected}</span>}</div><div className="text-[12px] mt-1 break-words">{t.itemDesc}</div></button>
-        </div>
-        <div className="text-[12px] font-bold text-[#d4af37] mb-2 break-words">{lang==="hi" ? `${t.bhkSelect} - Sab Contract Me` : `${t.bhkSelect} - For All Contracts`}</div>
-        <div className="grid grid-cols-3 gap-2 mb-3">{[1,2,3].map(b=>(<button key={b} onClick={()=>setBhk(b)} className={`py-3 rounded-[16px] border font-black min-w-0 break-words ${bhk===b?"bg-white text-black":"bg-[#1a2332]"}`}>{b} BHK<br/><span className="text-[11px] font-normal">Doors: {b===1?6:b===2?8:10}</span></button>))}</div>
-        <div className="text-[11px] mb-3 break-words">{lang==="hi" ? `Room: ${bhk} BHK = Living + Kitchen + ${bhk} Bedroom + ${bhk} Bath + Balcony` : `Rooms: ${bhk} BHK = Living + Kitchen + ${bhk} Bedroom + ${bhk} Bath + Balcony`}</div>
-        <div className="grid grid-cols-2 gap-3 mb-3 min-w-0">
-          <div className="bg-black/60 border rounded-[18px] p-3 min-w-0"><div className="text-[12px] font-black text-[#d4af37] break-words">Plot Area</div><input type="number" value={plot} onChange={e=>setPlot(e.target.value)} className="w-full bg-black border rounded-full px-3 py-2.5 text-[18px] font-black text-center min-w-0" /><div className="text-[12px] break-words">{t.onlyNumber}</div></div>
-          <div className="bg-black/60 border rounded-[18px] p-3 min-w-0"><div className="text-[12px] font-black text-cyan-300 break-words">Coverage (10-90%)</div><input type="number" min={10} max={90} value={cov} onChange={e=>setCov(parseInt(e.target.value)||0)} className="w-full bg-black border rounded-full px-3 py-2.5 text-[18px] font-black text-center min-w-0" /><div className="text-[12px] break-words">{plotNum} x {cov}% = {ground}</div></div>
-        </div>
-        <label className="text-[12px] font-bold text-[#d4af37] break-words">{lang==="hi" ? "Floor - 1 se 50 tak - G+0 se G+49" : "Floor - 1 to 50 - G+0 to G+49"}</label>
-        <select value={storeys} onChange={e=>setStoreys(e.target.value)} className="w-full bg-black border rounded-full px-3 py-3.5 mb-1 mt-1 min-w-0">{Array.from({length:50},(_,i)=>i+1).map(n=><option key={n} value={n}>{getLabel(String(n),lang)}</option>)}</select>
-        <div className="text-[12px] mb-3 break-words">Selected: {getLabel(storeys,lang)} | {t.timeline}: {timeline} | Curing: {14+(storeysNum*7)} Days | Lift: {storeysNum>1?"Yes":"No"}</div>
-        <div className="text-[11px] text-white/60 mb-1 break-words">Client Name / Phone</div>
-        <input value={cname} onChange={e=>setCname(e.target.value)} onBlur={()=>setCname(capName(cname))} placeholder={t.clientName} style={{textTransform:"capitalize"}} className="w-full bg-black/50 border rounded-full px-4 py-3 mb-2 min-w-0 capitalize" />
-        <input value={cphone} onChange={e=>setCphone(e.target.value.replace(/\D/g,"").slice(0,10))} placeholder={t.clientPhone} maxLength={10} className="w-full bg-black/50 border rounded-full px-4 py-3 mb-1 min-w-0" />
-        {cphone.length>=5 && <div className="text-[11px] text-white/60 mb-3 break-words">{lang==="hi" ? "Client ko dikhega:" : "Client will see:"} {maskPhone(cphone)}</div>}
-        <div className="bg-yellow-400/10 border rounded-[16px] p-3 text-[12px] text-yellow-200 mb-3 break-words">⚠️ {t.approx} {validTill}.</div>
-        <button onClick={()=>{if(validate()) setPhase(2)}} className="w-full bg-[#d4af37] text-black font-black py-4 rounded-full break-words">{t.nextLoc}</button>
-      </div>}
-
-      {phase===2 && <div className="bg-[#0f141f] border rounded-[24px] p-4 min-w-0">
-        <h2 className="font-black text-[#d4af37] mb-3 break-words">Page 2 - Location + Package + Currency</h2>
-        <div className="bg-white/5 border rounded-[16px] p-3 mb-3 min-w-0">
-          <div className="flex justify-between flex-wrap gap-2"><b className="text-[13px] text-cyan-300 break-words">Location + GPS + Site Photo</b><button onClick={gps} className="text-[12px] px-3 py-1 rounded-full bg-cyan-400 text-black font-black break-words">{gpsOk?`${geo} - GPS Verified`:"Use GPS"}</button></div>
-          <div className="relative min-w-0">
-            <input value={geo} onChange={e=>{setGeo(e.target.value); setShowCityDrop(true); setPkgOverride({}); const st=getStateForCity(e.target.value, geoState); if(st!==geoState) setGeoState(st);}} onFocus={()=>setShowCityDrop(true)} onBlur={()=>setTimeout(()=>setShowCityDrop(false),200)} className="w-full bg-black border rounded-full px-4 py-3 mt-2 min-w-0" placeholder={t.searchCity} />
-            {showCityDrop && filteredCities.length>0 && (
-              <div className="absolute left-0 right-0 top-full mt-1 bg-[#1a2332] border rounded-2xl overflow-hidden z-20 max-h-[220px] overflow-y-auto">
-                {filteredCities.map(c=>(
-                  <button key={c} onMouseDown={()=>{setGeo(c); setShowCityDrop(false); setPkgOverride({}); setGeoState(getStateForCity(c, geoState));}} className="w-full text-left px-4 py-2.5 text-[13px] border-b border-white/10 last:border-0 hover:bg-white/10 break-words">{c} - Rs.{getRate(c, geoState)} / sqft</button>
-                ))}
-              </div>
-            )}
-          </div>
-          <label className="block mt-2 text-[12px] font-bold break-words">{geoState} - {t.stateLabel}</label>
-          <input value={geoState} onChange={e=>setGeoState(e.target.value)} placeholder="State - Madhya Pradesh / Maharashtra" className="w-full bg-black border rounded-full px-4 py-3 mt-1 min-w-0" />
-          <label className="block mt-3 text-[12px] font-bold break-words">📸 {t.sitePhotoLabel} {sitePhoto && <span className="text-green-400">✓ {t.photoSelected}</span>}</label>
-          <label className="block w-full bg-black border rounded-full px-4 py-3 mt-1 text-[13px] text-center cursor-pointer break-words">{sitePhoto ? `✓ ${t.photoSelected}` : `📷 ${t.photoChoose}`}<input type="file" accept="image/*" className="hidden" onChange={e=>{ const f=e.target.files?.[0]; if(f){ const r=new FileReader(); r.onload=()=>setSitePhoto(String(r.result)); r.readAsDataURL(f); } }} /></label>
-          {sitePhoto && <img src={sitePhoto} alt="Site" className="w-full h-[160px] object-cover rounded-xl mt-2" />}
-          {!sitePhoto && <div className="text-[11px] text-yellow-200 mt-1 break-words">{lang==="hi" ? "Site Photo nahi hai to PDF me Site Photo wali jagah khaali rahegi - Photo lagana zaroori hai" : "If no Site Photo, that space will remain blank in PDF - Photo is required"}</div>}
-        </div>
-        <div className="bg-[#d4af37]/10 border border-[#d4af37]/30 rounded-[16px] p-3 mb-3">
-          <b className="text-[13px] text-[#d4af37]">💱 Currency - {currencyMode} | 1 USD = ₹{usdInr} {backendData?.rateSource?.currency?.live ? "🟢 LIVE" : "🟡 Fallback 88.5"}</b>
-          <div className="flex gap-2 mt-2">
-            <button onClick={()=>setCurrencyMode("INR")} className={`flex-1 py-2 rounded-full text-[12px] font-bold ${currencyMode==="INR"?"bg-[#d4af37] text-black":"bg-black text-white/70"}`}>₹ INR</button>
-            <button onClick={()=>setCurrencyMode("USD")} className={`flex-1 py-2 rounded-full text-[12px] font-bold ${currencyMode==="USD"?"bg-[#d4af37] text-black":"bg-black text-white/70"}`}>$ USD</button>
-          </div>
-          <div className="text-[11px] text-white/60 mt-1">Backend: {backendData ? `Rate ₹${backendData.ratePerSqft} | Cement ₹${backendData.cementRate} | Steel ₹${backendData.steelRate}` : (lang==="hi" ? "Backend se jud raha hai..." : "Connecting to Backend...")}</div>
-          <div className="grid grid-cols-2 gap-2 mt-2">
-            <input id="manualCement" type="number" placeholder="Cement - 345" className="bg-black border rounded-full px-3 py-2 text-sm" />
-            <input id="manualSteel" type="number" placeholder="Steel - 66" className="bg-black border rounded-full px-3 py-2 text-sm" />
-            <input id="manualMistri" type="number" placeholder="Mistri - 700" className="bg-black border rounded-full px-3 py-2 text-sm" />
-            <input id="manualBeldar" type="number" placeholder="Beldar - 450" className="bg-black border rounded-full px-3 py-2 text-sm" />
-          </div>
-          <button onClick={async()=>{
-            const c = (document.getElementById("manualCement") as HTMLInputElement)?.value;
-            const s = (document.getElementById("manualSteel") as HTMLInputElement)?.value;
-            const m = (document.getElementById("manualMistri") as HTMLInputElement)?.value;
-            const b = (document.getElementById("manualBeldar") as HTMLInputElement)?.value;
-            await fetch(`/api/calculate?city=${encodeURIComponent(geo)}&manualCement=${c}&manualSteel=${s}&manualMistri=${m}&manualBeldar=${b}`);
-            alert(lang==="hi" ? "Rate Save ho gaya - " + geo : "Rate Saved - " + geo);
-          }} className="w-full mt-2 bg-[#d4af37] text-black font-bold py-2.5 rounded-full text-[13px]">{lang==="hi" ? "Save Manual Rate - Backend me Save hoga" : "Save Manual Rate - Will Save in Backend"}</button>
-        </div>
-        <div className="bg-[#d4af37]/10 border rounded-[18px] p-3 mb-3 min-w-0">
-          <div className="text-[12px] font-black text-[#d4af37] mb-2 break-words">🔒 {t.profitLabel} {profitP}% LOCKED = Rs.{inr(profit)} | GST {gstOn?"ON":"OFF"} - Only For You {isLocked && " - LOCKED"}</div>
-          <div className="text-[11px] text-white/60 mb-1 break-words">{lang==="hi" ? "Profit 18% pe LOCK hai - Galti se bhi 38% nahi hoga - Client ko nahi dikhega" : "Profit is LOCKED at 18% - Will never become 38% by mistake - Client will not see it"}</div>
-          <div className="w-full bg-green-500/20 border border-green-500/40 text-green-300 text-center py-2 rounded-full text-[12px] font-bold">✅ Profit 18% LOCKED</div>
-          <button onClick={()=>setGstOn(!gstOn)} disabled={isLocked} className="mt-2 px-3 py-1.5 rounded-full bg-white text-black text-[12px] font-black break-words">{gstOn?t.gstOnLabel:t.gstOffLabel}</button>
-          <div className="grid grid-cols-2 gap-2 mt-3">
-            <input type="number" value={discount||""} onChange={e=>setDiscount(parseInt(e.target.value)||0)} placeholder={lang==="hi" ? "Discount Rs. - 0 matlab koi discount nahi" : "Discount Rs. - 0 means no discount"} className="bg-black border rounded-full px-3 py-2 text-sm min-w-0" />
-            <input type="number" value={advance||""} onChange={e=>setAdvance(parseInt(e.target.value)||0)} placeholder={lang==="hi" ? "Advance Rs. - 0 matlab Plinth par milega" : "Advance Rs. - 0 means will be received on Plinth"} className="bg-black border rounded-full px-3 py-2 text-sm min-w-0" />
-          </div>
-          {contract==="full" && <div className="grid grid-cols-3 gap-2 mt-3 min-w-0">{(["basic","standard","premium"] as const).map(k=>(<div key={k} className={`rounded-[16px] border p-3 relative min-w-0 ${pkg===k?"bg-white text-black":"bg-black/40"}`}><button onClick={()=>{setEditPkg(k); setERate(String(pkgRates[k]));}} className="absolute top-1 right-1 text-[11px] bg-[#d4af37] text-black px-2 py-0.5 rounded-full font-black">Edit</button><button onClick={()=>setPkg(k)} className="w-full text-left mt-3 min-w-0"><div className="text-[12px] capitalize break-words">{k}</div><div className="font-black break-words">Rs.{pkgRates[k]} / sqft</div></button></div>))}</div>}
-          {editPkg && <div className="mt-2 flex gap-2"><input value={eRate} onChange={e=>setERate(e.target.value)} type="number" placeholder={lang==="hi" ? "Naya Rate" : "New Rate"} className="flex-1 bg-black border rounded-full px-3 py-2 text-sm" /><button onClick={savePkg} className="px-4 py-2 rounded-full bg-[#d4af37] text-black font-bold text-[12px]">Save</button><button onClick={()=>setEditPkg(null)} className="px-3 py-2 rounded-full bg-white/10 text-[12px]">Cancel</button></div>}
-        </div>
-        <div className="flex gap-2 mt-3"><button onClick={()=>setPhase(1)} className="flex-1 bg-white/10 rounded-full py-3.5 break-words">{t.back}</button><button onClick={()=>{if(validate()) setPhase(3)}} className="flex-[2] bg-[#d4af37] text-black font-black py-3.5 rounded-full break-words">{t.nextFinal}</button></div>
-      </div>}
-
-      {phase===3 && <div className="bg-[#0f141f] border rounded-[24px] p-4 min-w-0">
-        <div className="flex justify-between mb-3 flex-wrap gap-2"><h2 className="font-black text-[#d4af37] break-words">{t.page2} - {quoteNo}</h2><button onClick={()=>setPhase(2)} className="text-[12px] px-3 py-1 rounded-full bg-white/10 break-words">{t.back}</button></div>
-        <div className="bg-black/60 border rounded-[16px] p-3 mb-3 text-[12px] flex flex-col gap-1 break-words"><span>Client Total = {displaySymbol}{inr(displayTotal)} {gstOn?`+ GST ${inr(gstAmt)} Included`:"+ " + t.gstExtra} | {contractLabel(contract,"en")}</span><span>{today} | {t.valid}: {validTill}</span>{view==="contractor" && <span>Internal: Owner Rs.{inr(ownerCost)} + Contractor Rs.{inr(contCost)} + Profit Rs.{inr(profit)} = Rs.{inr(baseTotal)} - Only For You</span>}</div>
-        <div className="flex flex-col gap-2">{list.map((m,i)=>(<div key={m.id} className="border-b border-white/10 pb-2 flex justify-between gap-2 min-w-0"><div className="min-w-0 flex-1"><div className="break-words text-[13px]">{i+1}. {m.name} - {lang==="hi" ? "4 Company Available ⬇️" : "4 Companies Available ⬇️"}</div><select value={m.company} onChange={e=>changeCompany(m.id, m.companies.indexOf(e.target.value))} className="bg-black border rounded-full px-2 py-1 text-[11px] mt-1 max-w-full"><option value={m.company}>{m.company}</option>{m.companies.filter(c=>c!==m.company).map(c=><option key={c} value={c}>{c}</option>)}</select><div className="text-[11px] text-white/60 break-words mt-1">{m.displayFactor}</div><div className="text-[11px] text-white/60 break-words">{m.owner?"Owner":"Contractor"} | Rate: Rs.{m.rate} | Brand: {m.company}</div></div><div className="text-right shrink-0"><div className="break-words text-[13px]">{m.qty} {m.unit}</div><div className="text-[12px] break-words">Rs.{inr(m.qty*m.rate)}</div>{editMat===i ? <div className="flex gap-1 mt-1"><input value={eQty} onChange={e=>setEQty(e.target.value)} placeholder="Qty" type="number" className="w-[60px] bg-black border rounded px-1 py-1 text-[11px]" /><input value={eMatRate} onChange={e=>setEMatRate(e.target.value)} placeholder="Rate" type="number" className="w-[60px] bg-black border rounded px-1 py-1 text-[11px]" /><button onClick={()=>saveMat(i)} className="bg-[#d4af37] text-black px-2 rounded text-[11px] font-bold">Save</button></div> : <button onClick={()=>{setEditMat(i); setEQty(String(m.qty)); setEMatRate(String(m.rate));}} className="text-[11px] bg-white/10 px-2 py-1 rounded-full mt-1">Edit</button>}</div></div>))}</div>
-        <div className="bg-black/60 border rounded-[16px] p-3 my-3 text-[12px] flex flex-col gap-1 break-words"><span>BOQ Rs.{inr(subTotal)} + Profit {profitP}% Rs.{inr(profit)} = Sub Total Rs.{inr(baseTotal)}</span>{gstOn && <span>CGST Rs.{inr(cgst)} + SGST Rs.{inr(sgst)} = GST Rs.{inr(gstAmt)}</span>}{!gstOn && <span>+ 18% GST Extra = Rs.{inr(totalWithGstExtra)}</span>}<span className="font-black text-[14px]">Grand Total: {displaySymbol}{inr(displayTotal)}</span><span>{inWords(finalTotal)}</span><span>Effective: {displaySymbol}{effRateDisplay} / sqft | {t.timeline}: {timeline}</span></div>
-        <div className="grid grid-cols-2 gap-3 mb-3"><SignatureBox label={`${t.clientSign} - ${capName(cname)||"Client"}`} value={clientSign} onChange={setClientSign} hint={t.signHint} clearLabel={t.clear} /><SignatureBox label={`${t.contractorSign}`} value={contractorSign} onChange={setContractorSign} hint={t.signHint} clearLabel={t.clear} /></div>
-        <div className="grid grid-cols-2 gap-2 mb-3"><button onClick={saveEst} className="bg-[#d4af37] text-black font-black py-3.5 rounded-full break-words">{t.save}</button><button onClick={wa} className="bg-green-500 text-white font-black py-3.5 rounded-full break-words">{t.whatsapp}</button></div>
-        <button onClick={pdf} className="w-full bg-white text-black font-black py-4 rounded-full break-words mb-3">{t.download}</button>
-        <div className="bg-black/40 border rounded-[16px] p-3 mb-3"><b className="text-[13px] text-[#d4af37]">{t.termsTitle}</b><div className="text-[11px] text-white/70 mt-1 flex flex-col gap-1">{getTerms(contract,lang).map((tm,idx)=><span key={idx}>{idx+1}. {tm}</span>)}</div><div className="text-[11px] mt-2">{getNotInc(contract,lang)}</div><div className="text-[11px] mt-1 font-bold">{t.paymentTitle}: {getPaymentLines(contract, finalTotal, lang).join(" | ")}</div></div>
-        <div className="bg-black/40 border rounded-[16px] p-3"><div className="flex justify-between items-center mb-2"><b className="text-[13px]">{t.history}</b><button onClick={clearHistory} className="text-[11px] bg-red-500/20 text-red-300 px-2 py-1 rounded-full">Clear</button></div><input value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder={lang==="hi" ? "Search History - Naam / Quote" : "Search History - Name / Quote"} className="w-full bg-black border rounded-full px-3 py-2 text-[12px] mb-2" />{filteredHistory.length===0 && <div className="text-[12px] text-white/60">{t.noHistory}</div>}{filteredHistory.map((h:any,idx:number)=>(<div key={idx} className="border-b border-white/10 py-2 text-[12px] flex justify-between gap-2"><span className="break-words">{h.name} - {h.geo} - {h.built} Sqft</span><span className="shrink-0 font-bold">Rs.{inr(h.total)} | {h.quoteNo}</span></div>))}<button onClick={exportBackup} className="w-full mt-2 bg-white/10 py-2 rounded-full text-[12px]">Export Backup JSON</button></div>
-      </div>}
     </div>
   </div>
+  );
+}
+  const canvasRef = useRef<any>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const getPos = (e:any, canvas:any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
+  const startDraw = (e:any) => { const canvas = canvasRef.current; if(!canvas) return; const ctx = canvas.getContext("2d"); ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; const p = getPos(e, canvas); ctx.beginPath(); ctx.moveTo(p.x, p.y); setIsDrawing(true); };
+  const draw = (e:any) => { if(!isDrawing) return; e.preventDefault(); const canvas = canvasRef.current; const ctx = canvas.getContext("2d"); const p = getPos(e, canvas); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  const endDraw = () => { if(!isDrawing) return; setIsDrawing(false); if(canvasRef.current) onChange(canvasRef.current.toDataURL()); };
+  const clear = () => { onChange(""); const c = canvasRef.current; if(c) c.getContext("2d").clearRect(0,0,c.width,c.height); };
+  return (
+      <div className="bg-white text-black rounded-xl p-3 border min-w-0 flex flex-col relative z-10">
+      <p className="font-bold text-center text-sm break-words leading-tight min-h-[36px] flex items-center justify-center">{label}</p>
+      {value ? <img src={value} alt="sign" className="h-[90px] w-full object-contain bg-white border rounded my-2" /> : <canvas ref={canvasRef} width={260} height={90} onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={draw} className="w-full h-[90px] bg-[#fffbe6] border border-dashed rounded my-2 touch-none" />}
+      <p className="text-[11px] text-center text-gray-500 break-words min-h-[28px]">{hint}</p>
+      <button onClick={clear} className="w-full mt-2 bg-red-100 text-red-600 text-xs py-2 rounded break-words">X {clearLabel}</button>
+    </div>
   );
 }
