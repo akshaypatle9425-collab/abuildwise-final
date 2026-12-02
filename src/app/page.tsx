@@ -229,7 +229,7 @@ function getMarketRateForMat(base:number, matId:string, backend:any){
 }
 const COMP: Record<string,string[]> = {
   cement:["UltraTech OPC 43","ACC OPC 43","Ambuja OPC 43","Shree OPC 43"],
-  steel:["Kamdhenu Fe500","Tata Tiscon Fe500","JSW Neosteel Fe500","Jindal Panther Fe500"],
+  COMP.steel = ["Kamdhenu Fe550D","Tata Tiscon Fe550D","JSW Neosteel Fe550D","Jindal Panther Fe550D"];
   bricks:["Biltech AAC","Magicrete AAC","Renacon AAC","Local AAC"],
   sand:["M-Sand Local","River Sand","Crushed Sand","Plaster Sand"],
   aggregate:["20mm Local","40mm Local","10mm Local","Dust"],
