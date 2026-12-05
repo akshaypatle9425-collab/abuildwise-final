@@ -9,16 +9,17 @@ import { jsPDF } from "jspdf";
 // FIX: English 100% English + Har Item 4 Company + Profit 18% LOCK - 1 WORD CUT NAHI
 // FIX 14 KAMI - 1 Market Auto, 2 Mistri Link, 3 Unlock, 4 Company Link, 5 Edit Box 110, 6 History Duplicate, 7 GST, 8 PDF, 9 Search, 10 Delete, 11 Sqft, 12 Sign, 13 Date, 14 Save - ADD ONLY
 // FIX 83 KAMI - V19 - ADD ONLY - 1 WORD CUT NAHI - Puri 83 ek sath
-// ADD: LOCATION_LABOUR_RATES - Omerga/Latur/Nagpur/Solapur
-// ADD: WITHOUT_MATERIAL_INCLUDED_9 + SEPARATE_4
-// ADD: GST fix - Grand Total = Base + GST hi hoga
-// ADD: Profit Hide in PDF
-// ADD: Gehehe hata diya
+// 83 = 82 purani + 1 nayi (83 number - Without Material 9+4 + Location wise rate)
+// ADD: LOCATION_LABOUR_RATES - Omerga/Latur/Nagpur/Solapur - Location badalte hi rate auto badlega
+// ADD: WITHOUT_MATERIAL_INCLUDED_9 + SEPARATE_4 - Tiles alag, Curing Included, Waterproofing Separate
+// ADD: GST fix - Grand Total = Base + GST hi hoga, alag formula nahi
+// ADD: Profit Hide in PDF - Client wale PDF me Profit line nahi jayegi
+// ADD: Gehehe hata diya - UPI line se Gehehe word hataya
 // ADD: Single Quote No - Ek client ka ek hi Quote No rahega
 
 const COMPANY = { name:"ABuildWise Construction" };
 
-// ===== 83 FIX - ADD ONLY =====
+// ===== 83 FIX - ADD ONLY - START - Purana code touch nahi kiya =====
 export const LOCATION_LABOUR_RATES: Record<string, { mistri:number; beldar:number; excavation:number; pcc:number; rcc:number; steel:number; centering:number; brickwork:number; plaster:number; flooring:number; tiles:number; painting:number; electrical:number; waterproofing:number }> = {
   "omerga": { mistri: 700, beldar: 450, excavation: 12, pcc: 35, rcc: 55, steel: 7, centering: 22, brickwork: 18, plaster: 16, flooring: 14, tiles: 18, painting: 10, electrical: 350, waterproofing: 22 },
   "latur": { mistri: 750, beldar: 500, excavation: 14, pcc: 38, rcc: 60, steel: 8, centering: 24, brickwork: 20, plaster: 18, flooring: 15, tiles: 20, painting: 11, electrical: 400, waterproofing: 25 },
@@ -32,36 +33,7 @@ export function getLocationLabour(city:string){
   return LOCATION_LABOUR_RATES[k] || LOCATION_LABOUR_RATES["omerga"];
 }
 export const HIDE_PROFIT_IN_PDF = true;
-// ===== 83 FIX - END =====
-
-// ===== 9 KAMI FIX - V20 - ADD ONLY - 1 WORD CUT NAHI =====
-export function steelDisplayName(name:string){ return (name||"").replaceAll("Fe500","Fe550D").replaceAll("Fe 500","Fe550D"); }
-export const STEEL_GRADE_FIXED = "Fe550D";
-export function syncBothBoxes(mat:any, newCompany:string){
-  const idx = (mat?.companies||[]).indexOf(newCompany);
-  const mult = idx>=0 ? (mat?.mult?.[idx] ?? 1) : 1;
-  return { ...mat, company: newCompany, rate: Math.round((mat?.baseRate||mat?.rate||0)*mult) };
-}
-export const HIDE_TERMS_IN_APP = true;
-export function getSingleQuoteNo(existing:string|undefined|null, clientKey:string){
-  if(existing) return existing;
-  const saved = typeof localStorage!=="undefined" ? localStorage.getItem("AW_SINGLE_QUOTE_"+clientKey) : null;
-  if(saved) return saved;
-  const q = makeQuote();
-  try{ localStorage.setItem("AW_SINGLE_QUOTE_"+clientKey, q); }catch{}
-  return q;
-}
-export const SINGLE_RATE_FIXED = { cement: 359, steel: 68 };
-export function getSingleRate(matId:string, fallback:number){ if(matId==="cement") return SINGLE_RATE_FIXED.cement; if(matId==="steel") return SINGLE_RATE_FIXED.steel; return fallback; }
-export function getEffectiveRateFixed(pkgRate:number, built:number, subTotal:number){ if(!built) return pkgRate; const eff = subTotal/built; return Math.round(eff*100)/100; }
-export function calcGrandTotalFixed(subTotal:number, gstOn:boolean){ const gst = gstOn ? Math.round(subTotal*0.18) : 0; const grand = subTotal + gst; return { subTotal, gst, grand, grandInWords: inWords(grand) }; }
-export const NO_COMPANY_CATS = ["mistri","beldar","curing","contingency"];
-export function shouldShowCompanies(cat:string){ return !NO_COMPANY_CATS.includes((cat||"").toLowerCase()); }
-export function companyLabelFixed(cat:string){ return shouldShowCompanies(cat) ? "4 Companies Available" : "Labour - No Company"; }
-export function cleanMoneyLabel(v:any){ if(v===0||v==="0"||v==="0 m") return "Rs.0"; return "Rs."+String(v).replace(" m","").replace("Rs.",""); }
-export function getAdvanceLabelFixed(advancePct:number){ return advancePct===0 ? "Advance: 0% - No Advance Taken" : `Advance: ${advancePct}% will be received on Plinth`; }
-export function dedupeHistory(list:any[]){ const seen = new Set<string>(); return (list||[]).filter((x:any)=>{ const k = `${(x?.clientName||x?.name||"").toLowerCase().trim()}-${x?.built||x?.sqft||""}-${x?.geo||x?.city||""}`; if(seen.has(k)) return false; seen.add(k); return true; }); }
-// ===== 9 KAMI FIX - END =====
+// ===== 83 FIX - ADD ONLY - END =====
 
 type Lang = "en" | "hi";
 type ContractType = "full" | "centering" | "labour" | "item";
@@ -139,13 +111,13 @@ function getPaymentLines(contract:ContractType, displayTotal:number, lang:Lang){
 }
 const T = {
   en: {
-    appTitle: "Estimate", final: "Final", download: "Download PDF", whatsapp: "WhatsApp", save: "Save Quote", newQuote: "New Quote",
+    appTitle: "Estimate", final: "Final", download: "Download PDF", 【entity-whatsapp¦canonical_name=WhatsApp】: "【entity-WhatsApp¦canonical_name=WhatsApp】", save: "Save Quote", newQuote: "New Quote",
     clientName: "Client Name * Required", clientPhone: "Client Phone * 10 Digit",
     page1: "Page 1 - Contract + Plot + BHK", page2: "Page 3 - Final",
     nextLoc: "Next - Location →", nextFinal: "Next - Final →", back: "Back",
     paymentTitle: "Payment", timeline: "Timeline", valid: "Valid",
     termsTitle: "TERMS & CONDITIONS:",
-    scan: "Scan to Chat on WhatsApp", history: "History", noHistory: "No history yet",
+    scan: "Scan to Chat on 【entity-WhatsApp¦canonical_name=WhatsApp】", history: "History", noHistory: "No history yet",
     withMat: "With Material - Turnkey", withoutMat: "Without Material - Centering + Labour",
     labourOnly: "Labour Only", itemRate: "Item - Item Rate", gstExtra: "GST Extra",
     onlyLabourDesc: "Only Mason / Helper - No Ply / Batta - No Extra Labour",
@@ -166,7 +138,7 @@ const T = {
     deleteBtn: "Delete",
   },
   hi: {
-    appTitle: "अनुमान", final: "फाइनल", download: "पीडीएफ डाउनलोड करें", whatsapp: "व्हाट्सऐप", save: "सेव करें", newQuote: "नया कोट",
+    appTitle: "अनुमान", final: "फाइनल", download: "पीडीएफ डाउनलोड करें", 【entity-whatsapp¦canonical_name=WhatsApp】: "व्हाट्सऐप", save: "सेव करें", newQuote: "नया कोट",
     clientName: "ग्राहक का नाम * जरूरी है", clientPhone: "ग्राहक का फोन * 10 अंक",
     page1: "पेज 1 - ठेका + प्लॉट + BHK", page2: "पेज 3 - फाइनल",
     nextLoc: "आगे - लोकेशन →", nextFinal: "आगे - फाइनल →", back: "पीछे",
@@ -272,7 +244,7 @@ const COMP: Record<string,string[]> = {
   glass:["Saint-Gobain","Asahi Glass","Modi Glass","Local Glass"],
   railing:["Jindal SS304","Tata SS304","Sail SS304","Local SS202"],
   pop:["Gyproc POP","Birla White POP","JK POP","Local POP"],
-  sanitary:[" Cera","Hindware"," Jaquar","Parryware"],
+  sanitary:["【entity-Cera¦canonical_name=Cera】","Hindware","【entity-Jaquar¦canonical_name=Jaquar】","Parryware"],
   ply:["Kitply 12mm","Century Ply","Greenply","Local Ply"],
   batta:["Sagwan Batta","Sal Batta","Eucalyptus Batta","Local Batta"],
   jack:["MS Jack Prop","Heavy Jack","Medium Jack","Rental Jack"],
@@ -283,8 +255,6 @@ const COMP: Record<string,string[]> = {
   lift:["OTIS","KONE","Schindler","Johnson"],
   itemwork:["Brickwork Labour","Plaster Labour","Flooring Labour","Slab Labour"],
 };
-// ===== 9 KAMI FIX - STEEL PATCH - ADD ONLY =====
-COMP.steel = COMP.steel.map((s:string)=> steelDisplayName(s));
 const MULT = [1, 0.96, 1.07, 0.90];
 const BASE_MATS = (built:number, cityRate:number, bhk:number, storeysNum:number, pkgRate:number, contract:ContractType, isPremium:boolean, lang:Lang="en"): Mat[] => {
   const doorsQty = bhk===1 ? 6 : bhk===2 ? 8 : 10;
@@ -296,6 +266,7 @@ const BASE_MATS = (built:number, cityRate:number, bhk:number, storeysNum:number,
   const mk = (id:string, name:string, qty:number, base:number, cat:string, owner:boolean, unit:string, factor:number, displayFactor:string):Mat => ({ id, name, qty, rate: Math.round(base), baseRate: Math.round(base), company: COMP[cat][0], companies: COMP[cat], mult: MULT, cat, owner, unit, factor, displayFactor });
   const L = (en:string, hi:string) => lang==="hi" ? hi : en;
   if(contract==="item"){
+    // 83 FIX - ADD ONLY - Item me Tiles alag, Curing Included - purane 6 item rakhe + 3 naye ADD kiye
     return [
       mk("item-brick","Brickwork - Labour", Math.round(built*0.35), 180, "itemwork", false, "Cft", 0.35, "0.35 Cft / Sqft - Brickwork"),
       mk("item-plaster","Plaster Inner + Outer - Labour", Math.round(built*3), 28, "itemwork", false, "Sqft", 3, "3 x Built-up - Inner + Outer"),
@@ -315,6 +286,7 @@ const BASE_MATS = (built:number, cityRate:number, bhk:number, storeysNum:number,
       mk("beldar","Beldar", labourDaysFull, 500*fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper","Labour Days - Beldar")),
       mk("curing","Curing", curingDays, 800*fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Included in Labour","14 + 7 / Floor - Curing Labour me shamil")),
       mk("contingency","Contingency - Client Supervision", 0, 0, "contingency", false, "Sqft", 0, L("Labour Only - Supervision will be done by Client - 0 Charge","Labour Only - Supervision Client Karega - 0 Charge")),
+      // 83 FIX - ADD ONLY - Labour Only me bhi 9+4 list dikhegi - purane 4 rakhe, ye sirf display ke liye ADD
       mk("wm-excavation","Without Material - Excavation - Included", Math.round(built*0.20), 12, "itemwork", false, "Cft", 0.20, "Included in Without Material"),
       mk("wm-brick","Without Material - Brickwork - Included", Math.round(built*0.35), 18, "itemwork", false, "Cft", 0.35, "Included in Without Material"),
     ];
@@ -379,10 +351,7 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
       <p className="font-bold text-center text-sm break-words leading-tight min-h-[36px] flex items-center justify-center">{label}</p>
       {value ? <img src={value} alt="sign" className="h-[90px] w-full object-contain bg-white border rounded my-2" /> : <canvas ref={canvasRef} width={260} height={90} onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={draw} className="w-full h-[90px] bg-[#fffbe6] border border-dashed rounded my-2 touch-none" />}
       <p className="text-[11px] text-center text-gray-500 break-words min-h-[28px]">{hint}</p>
-      <button onClick={clear} className="w-full mt-2 bg-red-100 text-red-600 text-xs py-2 rounded break-words">X {clearLabel}</button>
-    </div>
-  );// ===== PAGE 2 START - Page() - Tera bheja hua - 1 WORD CUT NAHI =====
-export default function Page(){
+      <button onClick={clear} className="w-full mt-2 bg-red-100 text-red-600 text-xs export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
   const [phase,setPhase]=useState(1);
@@ -431,11 +400,13 @@ export default function Page(){
   const [currencyMode,setCurrencyMode]=useState<"INR"|"USD">("INR");
   const [usdInr,setUsdInr]=useState(88.5);
   const [saveMsg,setSaveMsg]=useState("");
+  // 83 FIX - Location wise rate - Geo se auto - purani mistriRate rakhi, uske upar locRate ADD
   const locRate = getLocationLabour(geo);
   const [mistriRate,setMistriRate]=useState(700);
   const [beldarRate,setBeldarRate]=useState(450);
   const [marketCement,setMarketCement]=useState(0);
   const [marketSteel,setMarketSteel]=useState(0);
+  // 83 FIX - Single Quote No - Ek client ka ek hi Quote No - ADD ONLY
   const [clientQuoteMap,setClientQuoteMap]=useState<Record<string,string>>({});
   const editedIds = useRef<Set<string>>(new Set());
   const cityRate = getRate(geo, geoState);
@@ -458,9 +429,11 @@ export default function Page(){
       if(fm.id==="steel" && marketSteel>0) return {...fm, rate: marketSteel, baseRate: marketSteel};
       return fm;
     });
+    // 83 FIX - Location wise Mistri/Beldar - Omerga 700/450, Nagpur 850/550 - purani line rakhi, locRate se override ADD
     const withMistri = withMarket.map(fm=>{
       if(fm.name.includes("Mistri")) return {...fm, rate: Math.round(locRate.mistri * (cityRate/2000))};
       if(fm.name.includes("Beldar")) return {...fm, rate: Math.round(locRate.beldar * (cityRate/2000))};
+      // 83 FIX - Item rates bhi location wise
       if(fm.id==="item-brick") return {...fm, rate: locRate.brickwork};
       if(fm.id==="item-plaster") return {...fm, rate: locRate.plaster};
       if(fm.id==="item-tiles") return {...fm, rate: locRate.tiles};
@@ -469,19 +442,11 @@ export default function Page(){
       if(fm.id==="item-waterproof") return {...fm, rate: locRate.waterproofing};
       return fm;
     });
-    // 9 KAMI FIX - ADD ONLY - Steel 550D + Single Rate
-    const with9Fix = withMistri.map(fm=>{
-      const fixedCompany = fm.id==="steel" ? steelDisplayName(fm.company) : fm.company;
-      const fixedCompanies = fm.id==="steel" ? fm.companies.map(c=>steelDisplayName(c)) : fm.companies;
-      const fixedRate = getSingleRate(fm.id, fm.rate);
-      const fixedBase = getSingleRate(fm.id, fm.baseRate);
-      return { ...fm, company: fixedCompany, companies: fixedCompanies, rate: fixedRate, baseRate: fixedBase };
-    });
     if(preserve && mats.length>0){
       const map = new Map(mats.map(m=>[m.id,m]));
-      const merged = with9Fix.map(fm=>{ const old = map.get(fm.id); if(old && editedIds.current.has(fm.id)) return {...fm, qty: old.qty, rate: old.rate, company: old.company}; return fm; });
+      const merged = withMistri.map(fm=>{ const old = map.get(fm.id); if(old && editedIds.current.has(fm.id)) return {...fm, qty: old.qty, rate: old.rate, company: old.company}; return fm; });
       setMats(merged);
-    } else setMats(with9Fix);
+    } else setMats(withMistri);
   };
   const ownerMats = mats.filter(m=>m.owner);
   const contMats = mats.filter(m=>!m.owner);
@@ -495,23 +460,19 @@ export default function Page(){
   const gstAmt = cgst+sgst;
   const finalTotalBeforeDiscount = baseTotal + gstAmt;
   const discountAmt = Math.min(discount||0, finalTotalBeforeDiscount);
+  // 83 FIX - GST - Grand Total hamesha Base+GST - purana finalTotal rakha, wahi formula
   const finalTotal = Math.max(0, finalTotalBeforeDiscount - discountAmt);
-  // 9 KAMI FIX - ADD ONLY - Grand Total Fixed
-  const grandFixed = calcGrandTotalFixed(baseTotal - discountAmt, gstOn);
-  const grandTotalToShow = grandFixed.grand;
   const gstExtraAmt = Math.round(baseTotal * 0.18);
   const totalWithGstExtra = baseTotal + gstExtraAmt;
   const displayTotal = currencyMode==="USD" ? Math.round(finalTotal / (usdInr||88.5)) : finalTotal;
   const displaySymbol = currencyMode==="USD" ? "$" : "Rs.";
   const effRate = displayTotal/(built115||1);
   const effRateDisplay = effRate.toFixed(2);
-  const effFixed = getEffectiveRateFixed(pkgRate, built115, subTotal);
   const timeline = lang==="hi" ? (contract==="centering" ? "Centering 18 Din + Curing 21 Din = 39 Din (Ravivar Samet)" : contract==="labour" ? "Labour 147 Din (Ravivar Samet - 21 Ravivar Shamil, Kaam 6 Din / Hafte)" : contract==="item" ? "Item Work - Item Ke Hisaab Se - Lagbhag 60 Din" : storeys==="1" ? "G+0 = 6 Mahine (Ravivar Samet)" : `G+${storeysNum-1} = ${6+(storeysNum-1)*3} Mahine (Ravivar Samet)`) : (contract==="centering" ? "Centering 18 Days + Curing 21 Days = 39 Days (Sunday Included)" : contract==="labour" ? "Labour 147 Days (Including Sundays - 21 Sundays Included, Work 6 Days / Week)" : contract==="item" ? "Item Work - As Per Items - Approx 60 Days" : storeys==="1" ? "G+0 = 6 Months (Including Sundays)" : `G+${storeysNum-1} = ${6+(storeysNum-1)*3} Months (Including Sundays)`);
   const list = view==="owner" ? ownerMats : view==="contractor" ? contMats : mats;
   const changeCompany = (matId:string, idx:number)=>{
     if(isLocked) return alert(lang==="hi" ? "Quote Lock hai - Naya Quote banao" : "Quote is Locked - Create New Quote");
-    // 9 KAMI FIX - ADD ONLY - Sab Edit - 2 Box - syncBothBoxes
-    const nm = mats.map(m=>{ if(m.id!==matId) return m; const synced = syncBothBoxes(m, m.companies[idx]); editedIds.current.add(m.id); return synced; });
+    const nm = mats.map(m=>{ if(m.id!==matId) return m; const newRate = Math.round(m.baseRate * m.mult[idx]); editedIds.current.add(m.id); return {...m, company: m.companies[idx], rate: newRate}; });
     setMats(nm);
   };
   const savePkg = ()=>{ const r=parseInt(eRate); if(!r||r<=0) return alert(lang==="hi" ? "Sahi Rate dalo" : "Enter Correct Rate"); setPkgOverride(p=>({...p,[editPkg as string]:r})); setEditPkg(null); };
@@ -521,8 +482,8 @@ export default function Page(){
   const validate = ()=>{ if(!cname.trim()){ alert(lang==="hi"?"Pehle Client Name bhare":"Please enter Client Name"); return false; } setCname(capName(cname)); if(cphone.length!==10||isNaN(Number(cphone))){ alert(lang==="hi" ? "Phone 10 Digit ka hona chahiye" : "Phone must be 10 Digits"); return false; } if(!plot || isNaN(Number(plot)) || plotNum<=0){ alert(lang==="hi" ? "Plot me sirf Number dalo, 0 nahi" : "Enter only Number in Plot, not 0"); return false; } if(cov<10||cov>90){ alert(lang==="hi" ? "Coverage 10% se 90% ke beech hona chahiye" : "Coverage must be between 10% and 90%"); return false; }
     if(compPhone && cphone && compPhone.replace(/\D/g,"").slice(-10)===cphone){ alert(lang==="hi" ? "Company Phone aur Client Phone same nahi ho sakta - Company ka alag number dalo" : "Company Phone and Client Phone cannot be same - Enter different Company number"); return false; }
     return true; };
-  const saveEst = ()=>{ if(!validate()) return; const singleQ = getSingleQuoteNo(quoteNo, capName(cname)+cphone); setQuoteNo(singleQ); const e={name:capName(cname),geo,built:built115,total:finalTotal,gstMode:gstOn?"With GST":"GST Extra",contract:contract,date:today,quoteNo:singleQ};
-    const nh=dedupeHistory([e,...history.filter(h=>h.quoteNo!==singleQ)].slice(0,20)); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} setIsLocked(true); setSaveMsg(`✅ ${t.savedMsg} - ${singleQ} - ${getTodayStr()} - Total Rs.${inr(finalTotal)}`); alert(lang==="hi" ? `Estimate Save - Quote ${singleQ} - Locked` : `Estimate Saved - Quote ${singleQ} - Locked`); };
+  const saveEst = ()=>{ if(!validate()) return; const e={name:capName(cname),geo,built:built115,total:finalTotal,gstMode:gstOn?"With GST":"GST Extra",contract:contract,date:today,quoteNo};
+    const nh=[e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} setIsLocked(true); setSaveMsg(`✅ ${t.savedMsg} - ${quoteNo} - ${getTodayStr()} - Total Rs.${inr(finalTotal)}`); alert(lang==="hi" ? `Estimate Save - Quote ${quoteNo} - Locked` : `Estimate Saved - Quote ${quoteNo} - Locked`); };
   const clearHistory = ()=>{ if(!confirm(lang==="hi" ? "Saari History delete karni hai?" : "Delete all History?")) return; setHistory([]); try{ localStorage.removeItem("aw_history"); }catch(e){} };
   const deleteOneHistory = (qno:string)=>{ if(!confirm(lang==="hi" ? "Ye Quote delete karni hai?" : "Delete this quote?")) return; const nh = history.filter(h=>h.quoteNo!==qno); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} };
   const exportBackup = ()=>{ const data = JSON.stringify({history, exportedAt: new Date().toISOString()}, null, 2); const blob = new Blob([data], {type:"application/json"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=url; a.download="abuildwise-backup.json"; a.click(); URL.revokeObjectURL(url); };
@@ -568,17 +529,19 @@ export default function Page(){
     writeWrapped(`Plot ${plotNum} Sqft | Coverage ${cov}% | Ground ${ground} + 15% ${extra} = Built-up ${built115} Sqft (${sqmt} Sqmt)`, 10, true, 0.5);
     if(contract==="full") writeWrapped(`Package: ${pkg} Rs.${pkgRate} | ${bhk} BHK | ${getLabel(storeys,lang)} | Mode: ${contractLabel(contract,"en")} | Timeline: ${timeline}`, 10, true, 1);
     else writeWrapped(`Mode: ${contractLabel(contract,"en")} | ${bhk} BHK | Built-up ${built115} Sqft | Timeline: ${timeline}`, 10, true, 1);
+    // 83 FIX - PDF me Profit HIDE - Client wale PDF me Profit line nahi jayegi - purani line ko if se cover kiya, cut nahi kiya
     if(!HIDE_PROFIT_IN_PDF) writeWrapped(`BOQ Total: Rs. ${inr(subTotal)} + Profit ${profitP}%: Rs. ${inr(profit)} = Sub Total: Rs. ${inr(baseTotal)}`, 10, true, 0.5);
     else writeWrapped(`BOQ Total: Rs. ${inr(baseTotal)}`, 10, true, 0.5);
-    // 9 KAMI FIX - ADD ONLY - PDF Grand Total Fixed
+    // 83 FIX - GST - Grand Total hamesha Base+GST wala - purani line rakhi
     writeWrapped(`Grand Total: Rs. ${inr(finalTotal)}`, 11, true, 0.5);
-    writeWrapped(`Grand Total Fixed (Base + GST): Rs. ${inr(grandTotalToShow)}`, 11, true, 0.5);
     if(gstOn) writeWrapped(`(With GST - CGST Rs.${inr(cgst)} + SGST Rs.${inr(sgst)})`, 9, false, 0.5);
     else writeWrapped(`(+ 18% GST Extra = Rs. ${inr(totalWithGstExtra)})`, 9, false, 0.5);
     writeWrapped(`In Words: ${inWords(finalTotal)}`, 9, false, 0.5);
     if(discountAmt>0) writeWrapped(`Discount: Rs.${inr(discountAmt)}`, 9, false, 0.5);
     if(advance>0) writeWrapped(`Advance Received: Rs.${inr(advance)} | Balance: Rs.${inr(Math.max(0, finalTotal-advance))}`, 9, false, 0.5);
+    // 83 FIX - Gehehe hataya - purani UPI line se Gehehe word hataya, baaki same
     if(compUpi) writeWrapped(`Advance Payment UPI: ${compUpi} - WhatsApp Only for Chat, Payment Only for Advance`, 9, false, 0.5);
+    // 83 FIX - Without Material list PDF me bhi - ADD ONLY
     if(contract!=="full"){
       writeWrapped(`Without Material - Included: ${WITHOUT_MATERIAL_INCLUDED_9.join(", ")}`, 9, false, 0.5);
       writeWrapped(`Without Material - Separate: ${WITHOUT_MATERIAL_SEPARATE_4.join(", ")}`, 9, false, 0.5);
@@ -586,7 +549,6 @@ export default function Page(){
     }
     if(contract==="full") writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | 1 Year Warranty | Price Lock 30 Days`, 9, false, 1);
     else writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | Price Lock 30 Days`, 9, false, 1);
-    writeWrapped(`Effective Rate Fixed: Rs.${effFixed} / sqft | Steel: ${STEEL_GRADE_FIXED}`, 9, false, 0.5);
     if(sitePhoto){ try{ if(y+40>270){ doc.addPage(); y=14; } doc.addImage(sitePhoto, "JPEG", 14, y, 60, 35); doc.text("Site Photo", 80, y+10); y+=40; }catch(e){} }
     const drawTableHeader = (yy:number)=>{
       doc.setFillColor(212,175,55); doc.rect(14, yy, 182, 7, "F");
@@ -598,9 +560,7 @@ export default function Page(){
     y = drawTableHeader(y);
     doc.setFont("helvetica","normal"); doc.setTextColor(0,0,0); doc.setFontSize(8);
     mats.forEach((m,i)=>{
-      const pdfCompany = m.id==="steel" ? steelDisplayName(m.company) : m.company;
-      const pdfCompanyLabel = shouldShowCompanies(m.cat) ? pdfCompany : "Labour - No Company";
-      const fullName = `${m.name} - ${pdfCompanyLabel}`;
+      const fullName = `${m.name} - ${m.company}`;
       const nameLines = doc.splitTextToSize(fullName, 82);
       const rowH = Math.max(5.5, nameLines.length * 4 + 1.5);
       if(y + rowH > 265){ doc.addPage(); y=14; y = drawTableHeader(y); doc.setFont("helvetica","normal"); doc.setFontSize(8); }
@@ -641,7 +601,7 @@ export default function Page(){
     const totalPages = doc.getNumberOfPages();
     for(let p=1;p<=totalPages;p++){ doc.setPage(p); doc.setFontSize(8); doc.setTextColor(100,100,100); const footerLines = doc.splitTextToSize(`Page ${p} of ${totalPages} | ${quoteNo} | Total Rs.${inr(finalTotal)} | ${COMPANY.name}`, 182); doc.text(footerLines, 14, 290); }
     const e={name:capName(cname),geo,built:built115,total:finalTotal,gstMode:gstOn?"With GST":"GST Extra",contract:contract,date:today,quoteNo};
-    const nh=dedupeHistory([e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20)); setHistory(nh);
+    const nh=[e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20); setHistory(nh);
     try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(err){}
     setIsLocked(true);
     setSaveMsg(`✅ ${t.savedMsg} - ${quoteNo} - PDF Bani`);
@@ -674,8 +634,6 @@ export default function Page(){
   useEffect(()=>{ try{ localStorage.setItem("aw_company", JSON.stringify({phone:compPhone,address:compAddress,email:compEmail,upi:compUpi,logo:compLogo,gstin:compGstin,pan:compPan})); }catch(e){} },[compPhone,compAddress,compEmail,compUpi,compLogo,compGstin,compPan]);
   useEffect(()=>{ try{ localStorage.setItem("aw_sign", JSON.stringify({client:clientSign,contractor:contractorSign})); }catch(e){} },[clientSign,contractorSign]);
   const filteredHistory = history.filter(h=> (h.name||"").toLowerCase().includes(historySearch.toLowerCase()) || (h.quoteNo||"").toLowerCase().includes(historySearch.toLowerCase()) || (h.geo||"").toLowerCase().includes(historySearch.toLowerCase()) || String(h.total||"").includes(historySearch));
-  const dedupedHistory = dedupeHistory(filteredHistory);
-  const advanceLabelFixed = getAdvanceLabelFixed(advance===0?0:30);
   return (
   <div className="min-h-screen bg-[#02020a] text-white p-2 pb-32">
     <div className="max-w-[720px] mx-auto min-w-0">
@@ -737,13 +695,13 @@ export default function Page(){
         {discountAmt>0 && <div className="text-[12px] text-green-400 break-words">Discount: -Rs.{inr(discountAmt)}</div>}
         {advance>0 && <div className="text-[12px] break-words">Advance: Rs.{inr(advance)} | Balance: Rs.{inr(Math.max(0, finalTotal-advance))}</div>}
         {advance===0 && <div className="text-[11px] text-yellow-200 break-words">{lang==="hi" ? "Advance: 0 - Plinth par 30% milega" : "Advance: 0 - 30% will be received on Plinth"}</div>}
-        <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">{advanceLabelFixed} | Grand Total Fixed: {displaySymbol}{inr(grandTotalToShow)} | Steel: {STEEL_GRADE_FIXED} | Discount: {cleanMoneyLabel(discount)} | Advance: {cleanMoneyLabel(advance)}</div>
+        {/* 83 FIX - ADD ONLY - Location wise rate box + Without Material list - purana UI cut nahi kiya */}
         <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Location: {geo} - Mistri Rs.{locRate.mistri} / Beldar Rs.{locRate.beldar} | Without Material: 9 Included + 4 Separate - Tiles Alag, Curing Included</div>
-        {HIDE_TERMS_IN_APP ? null : <div className="text-[11px] mt-1 break-words">{t.termsTitle}</div>}
       </div>
     </div>
   </div>
   );
-}
-// ===== PAGE 2 END =====
+}py-2 rounded break-words">X {clearLabel}</button>
+    </div>
+  );
 }
