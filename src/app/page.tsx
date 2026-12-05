@@ -2,75 +2,87 @@
 import { useState, useEffect, useRef } from "react";
 import { jsPDF } from "jspdf";
 
-// FINAL CODE - 3 PAGE - NO CUT - NO ERROR - V17 + 14 KAMI FIX - V18
-// Page 1 = Contract + Plot + BHK + Client
-// Page 2 = Location + Package + Currency + Manual
-// Page 3 = Final - BOQ + Total + Sign + PDF
-// FIX: English 100% English + Har Item 4 Company + Profit 18% LOCK - 1 WORD CUT NAHI
-// FIX 14 KAMI - 1 Market Auto, 2 Mistri Link, 3 Unlock, 4 Company Link, 5 Edit Box 110, 6 History Duplicate, 7 GST, 8 PDF, 9 Search, 10 Delete, 11 Sqft, 12 Sign, 13 Date, 14 Save - ADD ONLY
-// FIX 83 KAMI - V19 - ADD ONLY - 1 WORD CUT NAHI - Puri 83 ek sath
-// 83 = 82 purani + 1 nayi (83 number - Without Material 9+4 + Location wise rate)
-// ADD: LOCATION_LABOUR_RATES - Omerga/Latur/Nagpur/Solapur - Location badalte hi rate auto badlega
-// ADD: WITHOUT_MATERIAL_INCLUDED_9 + SEPARATE_4 - Tiles alag, Curing Included, Waterproofing Separate
-// ADD: GST fix - Grand Total = Base + GST hi hoga, alag formula nahi
-// ADD: Profit Hide in PDF - Client wale PDF me Profit line nahi jayegi
-// ADD: Gehehe hata diya - UPI line se Gehehe word hataya
-// ADD: Single Quote No - Ek client ka ek hi Quote No rahega
+// FINAL CODE - 2 PAGE - NO ERROR - CLEANED
+// Page 1 = Constants + Rates + Helpers + Materials
+// Page 2 = Main Page + BOQ + PDF + Sign
 
-const COMPANY = { name:"ABuildWise Construction" };
+const COMPANY = { name: "ABuildWise Construction" };
 
-// ===== 83 FIX - ADD ONLY - START - Purana code touch nahi kiya =====
-export const LOCATION_LABOUR_RATES: Record<string, { mistri:number; beldar:number; excavation:number; pcc:number; rcc:number; steel:number; centering:number; brickwork:number; plaster:number; flooring:number; tiles:number; painting:number; electrical:number; waterproofing:number }> = {
+export const LOCATION_LABOUR_RATES: Record<string, { mistri: number; beldar: number; excavation: number; pcc: number; rcc: number; steel: number; centering: number; brickwork: number; plaster: number; flooring: number; tiles: number; painting: number; electrical: number; waterproofing: number }> = {
   "omerga": { mistri: 700, beldar: 450, excavation: 12, pcc: 35, rcc: 55, steel: 7, centering: 22, brickwork: 18, plaster: 16, flooring: 14, tiles: 18, painting: 10, electrical: 350, waterproofing: 22 },
   "latur": { mistri: 750, beldar: 500, excavation: 14, pcc: 38, rcc: 60, steel: 8, centering: 24, brickwork: 20, plaster: 18, flooring: 15, tiles: 20, painting: 11, electrical: 400, waterproofing: 25 },
   "nagpur": { mistri: 850, beldar: 550, excavation: 16, pcc: 42, rcc: 68, steel: 9, centering: 28, brickwork: 23, plaster: 21, flooring: 18, tiles: 24, painting: 13, electrical: 500, waterproofing: 30 },
   "solapur": { mistri: 720, beldar: 470, excavation: 13, pcc: 36, rcc: 58, steel: 7.5, centering: 23, brickwork: 19, plaster: 17, flooring: 15, tiles: 19, painting: 11, electrical: 380, waterproofing: 24 },
 };
-export const WITHOUT_MATERIAL_INCLUDED_9 = ["Excavation","PCC & Foundation","RCC Work","Steel Cutting & Binding","Centering & Shuttering","Brickwork","Internal & External Plaster","Flooring","Curing - Included, Extra charge nahi"];
-export const WITHOUT_MATERIAL_SEPARATE_4 = ["Tiles Fitting - Flooring se alag","Painting","Electrical","Waterproofing - Bathroom + Terrace"];
-export function getLocationLabour(city:string){
-  const k = (city||"").toLowerCase().trim();
+
+export const WITHOUT_MATERIAL_INCLUDED_9 = ["Excavation", "PCC & Foundation", "RCC Work", "Steel Cutting & Binding", "Centering & Shuttering", "Brickwork", "Internal & External Plaster", "Flooring", "Curing - Included, Extra charge nahi"];
+export const WITHOUT_MATERIAL_SEPARATE_4 = ["Tiles Fitting - Flooring se alag", "Painting", "Electrical", "Waterproofing - Bathroom + Terrace"];
+
+export function getLocationLabour(city: string) {
+  const k = (city || "").toLowerCase().trim();
   return LOCATION_LABOUR_RATES[k] || LOCATION_LABOUR_RATES["omerga"];
 }
 export const HIDE_PROFIT_IN_PDF = true;
-// ===== 83 FIX - ADD ONLY - END =====
+
+export function steelDisplayName(name: string) { return (name || "").replaceAll("Fe500", "Fe550D").replaceAll("Fe 500", "Fe550D"); }
+export const STEEL_GRADE_FIXED = "Fe550D";
+
+export function syncBothBoxes(mat: any, newCompany: string) {
+  const idx = (mat?.companies || []).indexOf(newCompany);
+  const mult = idx >= 0 ? (mat?.mult?.[idx] ?? 1) : 1;
+  return { ...mat, company: newCompany, rate: Math.round((mat?.baseRate || mat?.rate || 0) * mult) };
+}
+export const HIDE_TERMS_IN_APP = true;
+
+export function getSingleQuoteNo(existing: string | undefined | null, clientKey: string) {
+  if (existing) return existing;
+  const saved = typeof localStorage !== "undefined" ? localStorage.getItem("AW_SINGLE_QUOTE_" + clientKey) : null;
+  if (saved) return saved;
+  const q = makeQuote();
+  try { localStorage.setItem("AW_SINGLE_QUOTE_" + clientKey, q); } catch {}
+  return q;
+}
+
+export const SINGLE_RATE_FIXED = { cement: 359, steel: 68 };
+export function getSingleRate(matId: string, fallback: number) { if (matId === "cement") return SINGLE_RATE_FIXED.cement; if (matId === "steel") return SINGLE_RATE_FIXED.steel; return fallback; }
+export function getEffectiveRateFixed(pkgRate: number, built: number, subTotal: number) { if (!built) return pkgRate; const eff = subTotal / built; return Math.round(eff * 100) / 100; }
+export function calcGrandTotalFixed(subTotal: number, gstOn: boolean) { const gst = gstOn ? Math.round(subTotal * 0.18) : 0; const grand = subTotal + gst; return { subTotal, gst, grand, grandInWords: inWords(grand) }; }
+export const NO_COMPANY_CATS = ["mistri", "beldar", "curing", "contingency"];
+export function shouldShowCompanies(cat: string) { return !NO_COMPANY_CATS.includes((cat || "").toLowerCase()); }
+export function companyLabelFixed(cat: string) { return shouldShowCompanies(cat) ? "4 Companies Available" : "Labour - No Company"; }
+export function cleanMoneyLabel(v: any) { if (v === 0 || v === "0" || v === "0 m") return "Rs.0"; return "Rs." + String(v).replace(" m", "").replace("Rs.", ""); }
+export function getAdvanceLabelFixed(advancePct: number) { return advancePct === 0 ? "Advance: 0% - No Advance Taken" : `Advance: ${advancePct}% will be received on Plinth`; }
+export function dedupeHistory(list: any[]) { const seen = new Set<string>(); return (list || []).filter((x: any) => { const k = `${(x?.clientName || x?.name || "").toLowerCase().trim()}-${x?.built || x?.sqft || ""}-${x?.geo || x?.city || ""}`; if (seen.has(k)) return false; seen.add(k); return true; }); }
 
 type Lang = "en" | "hi";
 type ContractType = "full" | "centering" | "labour" | "item";
-function normalizeContract(c:string): ContractType {
-  if(c==="centring") return "centering";
-  if(c==="full"||c==="labour"||c==="item") return c as ContractType;
+
+function normalizeContract(c: string): ContractType {
+  if (c === "centring") return "centering";
+  if (c === "full" || c === "labour" || c === "item") return c as ContractType;
   return "centering";
 }
-function capName(s:string){ return s.trim().split(/\s+/).map(w=> w.charAt(0).toUpperCase()+w.slice(1).toLowerCase()).join(" "); }
-function isEmailLike(s:string){ return s.includes("@"); }
-function getTodayStr(){ return new Date().toLocaleDateString("en-IN"); }
-function getValidTillStr(){ return new Date(Date.now()+30*24*60*60*1000).toLocaleDateString("en-IN"); }
-function contractLabel(c:ContractType, lang:Lang){
-  if(lang==="hi"){
-    if(c==="full") return "मटीरियल सहित - टर्नकी";
-    if(c==="centering") return "सेंटरिंग";
-    if(c==="labour") return "केवल लेबर";
+function capName(s: string) { return s.trim().split(/\s+/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(" "); }
+function isEmailLike(s: string) { return s.includes("@"); }
+function getTodayStr() { return new Date().toLocaleDateString("en-IN"); }
+function getValidTillStr() { return new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toLocaleDateString("en-IN"); }
+
+function contractLabel(c: ContractType, lang: Lang) {
+  if (lang === "hi") {
+    if (c === "full") return "मटीरियल सहित - टर्नकी";
+    if (c === "centering") return "सेंटरिंग";
+    if (c === "labour") return "केवल लेबर";
     return "आइटम - आइटम रेट";
   }
-  if(c==="full") return "Full - Turnkey";
-  if(c==="centering") return "Centering";
-  if(c==="labour") return "Labour Only";
+  if (c === "full") return "Full - Turnkey";
+  if (c === "centering") return "Centering";
+  if (c === "labour") return "Labour Only";
   return "Item Rate";
 }
-function getTerms(contract:ContractType, lang:Lang){
-  const baseEn = [
-    "Validity: This estimate is valid for 30 days from date of issue.",
-    "Scope: Only BOQ items included. Extra work charged separately.",
-    "Approvals: Govt approvals, map passing, NOC are client's responsibility.",
-    "Site Facilities: Client to provide site access, water, electricity & storage.",
-  ];
-  const baseHi = [
-    "वैधता: यह अनुमान जारी होने की तारीख से 30 दिनों तक मान्य है।",
-    "कार्यक्षेत्र: केवल BOQ वाले काम शामिल हैं। अतिरिक्त काम का शुल्क अलग से लगेगा।",
-    "अनुमोदन: सरकारी अनुमति, नक्शा पासिंग, NOC ग्राहक की जिम्मेदारी है।",
-    "साइट सुविधा: ग्राहक साइट एक्सेस, पानी, बिजली व स्टोरेज देगा।",
-  ];
+
+function getTerms(contract: ContractType, lang: Lang) {
+  const baseEn = ["Validity: This estimate is valid for 30 days from date of issue.", "Scope: Only BOQ items included. Extra work charged separately.", "Approvals: Govt approvals, map passing, NOC are client's responsibility.", "Site Facilities: Client to provide site access, water, electricity & storage."];
+  const baseHi = ["वैधता: यह अनुमान जारी होने की तारीख से 30 दिनों तक मान्य है।", "कार्यक्षेत्र: केवल BOQ वाले काम शामिल हैं। अतिरिक्त काम का शुल्क अलग से लगेगा।", "अनुमोदन: सरकारी अनुमति, नक्शा पासिंग, NOC ग्राहक की जिम्मेदारी है।", "साइट सुविधा: ग्राहक साइट एक्सेस, पानी, बिजली व स्टोरेज देगा।"];
   const payEn = "Payment: 30% On Plinth, 30% On Slab, 30% On Plaster, 10% On Handover. Delay beyond 7 days may pause work.";
   const payHi = "भुगतान: 30% प्लिंथ, 30% स्लैब, 30% प्लास्टर, 10% हैंडओवर पर। 7 दिन से ज्यादा देरी पर काम रुक सकता है।";
   const timeEn = "Timeline: Approximate, subject to weather & timely payments.";
@@ -81,43 +93,42 @@ function getTerms(contract:ContractType, lang:Lang){
   const delayHi = "देरी जुर्माना: बिना सही कारण देरी पर Rs.500 रोज का समायोजन होगा। ग्राहक भुगतान में 7 दिन से ज्यादा देरी करेगा तो समय उतना ही बढ़ेगा।";
   const gstNoteEn = "GST Note: GST 18% extra is shown separately in total. It is not a hidden charge.";
   const gstNoteHi = "GST नोट: GST 18% अलग से Total में दिखाया है। यह Hidden Charge नहीं है।";
-  if(lang==="hi"){
-    if(contract==="full") return [...baseHi, "मूल्य लॉक: 30 दिन तक रेट लॉक है।", "भुगतान: 30% प्लिंथ, 30% स्लैब, 30% प्लास्टर, 10% हैंडओवर पर।", "समय: अनुमानित है, मौसम व समय पर भुगतान पर निर्भर है।", "वारंटी: हैंडओवर से 1 साल की स्ट्रक्चरल वारंटी।", "बाहर: बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर, सरकारी फीस शामिल नहीं है।", delayHi, gstNoteHi, disputeHi];
-    if(contract==="centering") return [...baseHi, "सेंटरिंग: प्लाई / बट्टा / जैक किराये पर है, खरीद पर नहीं। काम के बाद सामान ठेकेदार का रहेगा।", "भुगतान: 50% शटरिंग पर, 50% स्लैब पर।", timeHi, "वारंटी: सेंटरिंग काम पर कोई स्ट्रक्चरल वारंटी नहीं है।", "बाहर: मटीरियल, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर, सरकारी फीस शामिल नहीं है।", delayHi, gstNoteHi, disputeHi];
-    if(contract==="labour") return [...baseHi, payHi, timeHi, "लेबर ओनली: मटीरियल ग्राहक देगा। ग्राहक के मटीरियल की कोई वारंटी नहीं है।", "बाहर: मटीरियल, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर, सरकारी फीस शामिल नहीं है।", delayHi, gstNoteHi, disputeHi];
+  if (lang === "hi") {
+    if (contract === "full") return [...baseHi, "मूल्य लॉक: 30 दिन तक रेट लॉक है।", "भुगतान: 30% प्लिंथ, 30% स्लैब, 30% प्लास्टर, 10% हैंडओवर पर।", "समय: अनुमानित है, मौसम व समय पर भुगतान पर निर्भर है।", "वारंटी: हैंडओवर से 1 साल की स्ट्रक्चरल वारंटी।", "बाहर: बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर, सरकारी फीस शामिल नहीं है।", delayHi, gstNoteHi, disputeHi];
+    if (contract === "centering") return [...baseHi, "सेंटरिंग: प्लाई / बट्टा / जैक किराये पर है, खरीद पर नहीं। काम के बाद सामान ठेकेदार का रहेगा।", "भुगतान: 50% शटरिंग पर, 50% स्लैब पर।", timeHi, "वारंटी: सेंटरिंग काम पर कोई स्ट्रक्चरल वारंटी नहीं है।", "बाहर: मटीरियल, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर, सरकारी फीस शामिल नहीं है।", delayHi, gstNoteHi, disputeHi];
+    if (contract === "labour") return [...baseHi, payHi, timeHi, "लेबर ओनली: मटीरियल ग्राहक देगा। ग्राहक के मटीरियल की कोई वारंटी नहीं है।", "बाहर: मटीरियल, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर, सरकारी फीस शामिल नहीं है।", delayHi, gstNoteHi, disputeHi];
     return [...baseHi, "आइटम रेट: भुगतान हर आइटम पूरा होने पर होगा।", timeHi, "आइटम काम पर कोई स्ट्रक्चरल वारंटी नहीं है।", "बाहर: मटीरियल, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर, सरकारी फीस शामिल नहीं है।", delayHi, gstNoteHi, disputeHi];
   }
-  if(contract==="full") return [...baseEn, "Price Lock: Rate locked for 30 days.", "Payment: 30% On Plinth, 30% On Slab, 30% On Plaster, 10% On Handover.", timeEn, "Warranty: 1 Year Structural Warranty from handover.", "Exclusions: Borewell, Compound Wall, Furniture, Interior, Govt Fees not included.", delayEn, gstNoteEn, disputeEn];
-  if(contract==="centering") return [...baseEn, "Centering: Ply / Batta / Jack are on rental, not purchase. Material will remain with contractor after work.", "Payment: 50% On Shuttering, 50% On Slab.", timeEn, "Warranty: No structural warranty on Centering work.", "Exclusions: Material, Borewell, Compound Wall, Furniture, Interior, Govt Fees not included.", delayEn, gstNoteEn, disputeEn];
-  if(contract==="labour") return [...baseEn, payEn, timeEn, "Labour Only: Material will be provided by Client. No warranty on Client-supplied material.", "Exclusions: Material, Borewell, Compound Wall, Furniture, Interior, Govt Fees not included.", delayEn, gstNoteEn, disputeEn];
+  if (contract === "full") return [...baseEn, "Price Lock: Rate locked for 30 days.", "Payment: 30% On Plinth, 30% On Slab, 30% On Plaster, 10% On Handover.", timeEn, "Warranty: 1 Year Structural Warranty from handover.", "Exclusions: Borewell, Compound Wall, Furniture, Interior, Govt Fees not included.", delayEn, gstNoteEn, disputeEn];
+  if (contract === "centering") return [...baseEn, "Centering: Ply / Batta / Jack are on rental, not purchase. Material will remain with contractor after work.", "Payment: 50% On Shuttering, 50% On Slab.", timeEn, "Warranty: No structural warranty on Centering work.", "Exclusions: Material, Borewell, Compound Wall, Furniture, Interior, Govt Fees not included.", delayEn, gstNoteEn, disputeEn];
+  if (contract === "labour") return [...baseEn, payEn, timeEn, "Labour Only: Material will be provided by Client. No warranty on Client-supplied material.", "Exclusions: Material, Borewell, Compound Wall, Furniture, Interior, Govt Fees not included.", delayEn, gstNoteEn, disputeEn];
   return [...baseEn, "Item Rate: Payment will be made on completion of each item.", timeEn, "Warranty: No structural warranty on Item Rate work.", "Exclusions: Material, Borewell, Compound Wall, Furniture, Interior, Govt Fees not included.", delayEn, gstNoteEn, disputeEn];
 }
-function getNotInc(contract:ContractType, lang:Lang){
-  if(lang==="hi") return contract==="full" ? "शामिल नहीं है: सरकारी अनुमति, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर" : "शामिल नहीं है: मटीरियल, सरकारी अनुमति, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर";
-  return contract==="full" ? "NOT Included: Govt Approval, Borewell, Compound Wall, Furniture, Interior" : "NOT Included: Material, Govt Approval, Borewell, Compound Wall, Furniture, Interior";
+
+function getNotInc(contract: ContractType, lang: Lang) {
+  if (lang === "hi") return contract === "full" ? "शामिल नहीं है: सरकारी अनुमति, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर" : "शामिल नहीं है: मटीरियल, सरकारी अनुमति, बोरवेल, कंपाउंड वॉल, फर्नीचर, इंटीरियर";
+  return contract === "full" ? "NOT Included: Govt Approval, Borewell, Compound Wall, Furniture, Interior" : "NOT Included: Material, Govt Approval, Borewell, Compound Wall, Furniture, Interior";
 }
-function getPaymentLines(contract:ContractType, displayTotal:number, lang:Lang){
-  const p30 = Math.round(displayTotal*0.30);
-  const p10 = displayTotal - (p30*3);
-  const p50 = Math.round(displayTotal*0.50);
+
+function getPaymentLines(contract: ContractType, displayTotal: number, lang: Lang) {
+  const p30 = Math.round(displayTotal * 0.30);
+  const p10 = displayTotal - (p30 * 3);
+  const p50 = Math.round(displayTotal * 0.50);
   const p50b = displayTotal - p50;
-  if(contract==="centering"){
-    return lang==="hi" ? [`50% शटरिंग पर - Rs.${p50.toLocaleString("en-IN")}`, `50% स्लैब पर - Rs.${p50b.toLocaleString("en-IN")}`] : [`50% On Shuttering - Rs.${p50.toLocaleString("en-IN")}`, `50% On Slab - Rs.${p50b.toLocaleString("en-IN")}`];
-  }
-  if(contract==="item"){
-    return lang==="hi" ? ["भुगतान हर आइटम पूरा होने पर"] : ["Payment on completion of each item"];
-  }
-  return lang==="hi" ? [`30% प्लिंथ - Rs.${p30.toLocaleString("en-IN")}`, `30% स्लैब - Rs.${p30.toLocaleString("en-IN")}`, `30% प्लास्टर - Rs.${p30.toLocaleString("en-IN")}`, `10% हैंडओवर - Rs.${p10.toLocaleString("en-IN")}`] : [`30% On Plinth - Rs.${p30.toLocaleString("en-IN")}`, `30% On Slab - Rs.${p30.toLocaleString("en-IN")}`, `30% On Plaster - Rs.${p30.toLocaleString("en-IN")}`, `10% On Handover - Rs.${p10.toLocaleString("en-IN")}`];
+  if (contract === "centering") return lang === "hi" ? [`50% शटरिंग पर - Rs.${p50.toLocaleString("en-IN")}`, `50% स्लैब पर - Rs.${p50b.toLocaleString("en-IN")}`] : [`50% On Shuttering - Rs.${p50.toLocaleString("en-IN")}`, `50% On Slab - Rs.${p50b.toLocaleString("en-IN")}`];
+  if (contract === "item") return lang === "hi" ? ["भुगतान हर आइटम पूरा होने पर"] : ["Payment on completion of each item"];
+  return lang === "hi" ? [`30% प्लिंथ - Rs.${p30.toLocaleString("en-IN")}`, `30% स्लैब - Rs.${p30.toLocaleString("en-IN")}`, `30% प्लास्टर - Rs.${p30.toLocaleString("en-IN")}`, `10% हैंडओवर - Rs.${p10.toLocaleString("en-IN")}`] : [`30% On Plinth - Rs.${p30.toLocaleString("en-IN")}`, `30% On Slab - Rs.${p30.toLocaleString("en-IN")}`, `30% On Plaster - Rs.${p30.toLocaleString("en-IN")}`, `10% On Handover - Rs.${p10.toLocaleString("en-IN")}`];
 }
+
 const T = {
   en: {
-    appTitle: "Estimate", final: "Final", download: "Download PDF", 【entity-whatsapp¦canonical_name=WhatsApp】: "【entity-WhatsApp¦canonical_name=WhatsApp】", save: "Save Quote", newQuote: "New Quote",
+    appTitle: "Estimate", final: "Final", download: "Download PDF", whatsapp: "WhatsApp", save: "Save Quote", newQuote: "New Quote",
     clientName: "Client Name * Required", clientPhone: "Client Phone * 10 Digit",
-    page1: "Page 1 - Contract + Plot + BHK", page2: "Page 3 - Final",
+    page1: "Page 1 - Contract + Plot + BHK", page2: "Page 2 - Final",
     nextLoc: "Next - Location →", nextFinal: "Next - Final →", back: "Back",
     paymentTitle: "Payment", timeline: "Timeline", valid: "Valid",
     termsTitle: "TERMS & CONDITIONS:",
-    scan: "Scan to Chat on 【entity-WhatsApp¦canonical_name=WhatsApp】", history: "History", noHistory: "No history yet",
+    scan: "Scan to Chat on WhatsApp", history: "History", noHistory: "No history yet",
     withMat: "With Material - Turnkey", withoutMat: "Without Material - Centering + Labour",
     labourOnly: "Labour Only", itemRate: "Item - Item Rate", gstExtra: "GST Extra",
     onlyLabourDesc: "Only Mason / Helper - No Ply / Batta - No Extra Labour",
@@ -132,15 +143,12 @@ const T = {
     clientSign: "Client", contractorSign: "Contractor", stamp: "Stamp", signDate: "Signature & Date", companySeal: "Company Seal",
     signHint: "Sign here with finger only - Photo not allowed - Full signature required, only L / line will not work", clear: "Clear",
     totalLabel: "Total", effectiveLabel: "Effective", inWordsLabel: "In Words",
-    savedMsg: "Saved",
-    unlockBtn: "Unlock",
-    searchHistory: "Search History - Name / Quote / City / Total",
-    deleteBtn: "Delete",
+    savedMsg: "Saved", unlockBtn: "Unlock", searchHistory: "Search History - Name / Quote / City / Total", deleteBtn: "Delete",
   },
   hi: {
-    appTitle: "अनुमान", final: "फाइनल", download: "पीडीएफ डाउनलोड करें", 【entity-whatsapp¦canonical_name=WhatsApp】: "व्हाट्सऐप", save: "सेव करें", newQuote: "नया कोट",
+    appTitle: "अनुमान", final: "फाइनल", download: "पीडीएफ डाउनलोड करें", whatsapp: "व्हाट्सऐप", save: "सेव करें", newQuote: "नया कोट",
     clientName: "ग्राहक का नाम * जरूरी है", clientPhone: "ग्राहक का फोन * 10 अंक",
-    page1: "पेज 1 - ठेका + प्लॉट + BHK", page2: "पेज 3 - फाइनल",
+    page1: "पेज 1 - ठेका + प्लॉट + BHK", page2: "पेज 2 - फाइनल",
     nextLoc: "आगे - लोकेशन →", nextFinal: "आगे - फाइनल →", back: "पीछे",
     paymentTitle: "भुगतान", timeline: "समय", valid: "मान्य",
     termsTitle: "नियम व शर्तें:",
@@ -159,32 +167,22 @@ const T = {
     clientSign: "ग्राहक", contractorSign: "ठेकेदार", stamp: "मुहर", signDate: "हस्ताक्षर व तारीख", companySeal: "कंपनी की मुहर",
     signHint: "Yahan sirf ungli se sign karo - Photo mat daalo - Poora sign karo, sirf L / line nahi chalegi", clear: "Clear",
     totalLabel: "Total", effectiveLabel: "Effective", inWordsLabel: "In Words",
-    savedMsg: "Save Ho Gaya",
-    unlockBtn: "Unlock Karo",
-    searchHistory: "Search - Naam / Quote / City / Total",
-    deleteBtn: "Delete Karo",
+    savedMsg: "Save Ho Gaya", unlockBtn: "Unlock Karo", searchHistory: "Search - Naam / Quote / City / Total", deleteBtn: "Delete Karo",
   }
 };
+
 const STATE_BASE_7935: Record<string, number> = {
-  "maharashtra": 2000, "madhya pradesh": 1650, "uttar pradesh": 1750,
-  "gujarat": 2100, "rajasthan": 1800, "delhi": 3200, "karnataka": 2400,
-  "tamil nadu": 2300, "telangana": 2400, "andhra pradesh": 2200,
-  "west bengal": 1900, "bihar": 1600, "odisha": 1650, "assam": 1700,
-  "punjab": 2100, "haryana": 2200, "kerala": 2600, "jharkhand": 1600,
-  "chhattisgarh": 1650, "uttarakhand": 1900, "himachal pradesh": 2000,
-  "goa": 2800, "jammu and kashmir": 1900
+  "maharashtra": 2000, "madhya pradesh": 1650, "uttar pradesh": 1750, "gujarat": 2100, "rajasthan": 1800, "delhi": 3200, "karnataka": 2400, "tamil nadu": 2300, "telangana": 2400, "andhra pradesh": 2200, "west bengal": 1900, "bihar": 1600, "odisha": 1650, "assam": 1700, "punjab": 2100, "haryana": 2200, "kerala": 2600, "jharkhand": 1600, "chhattisgarh": 1650, "uttarakhand": 1900, "himachal pradesh": 2000, "goa": 2800, "jammu and kashmir": 1900
 };
-const METRO_7935 = ["mumbai","delhi","bangalore","bengaluru","hyderabad","chennai","pune","kolkata","ahmedabad","nagpur","thane","nashik","aurangabad","indore","bhopal","jaipur","lucknow","kanpur","surat"];
+const METRO_7935 = ["mumbai", "delhi", "bangalore", "bengaluru", "hyderabad", "chennai", "pune", "kolkata", "ahmedabad", "nagpur", "thane", "nashik", "aurangabad", "indore", "bhopal", "jaipur", "lucknow", "kanpur", "surat"];
 function get7935AutoRate(city: string, stateName: string): number {
   const c = city.toLowerCase().trim();
-  const s = (stateName||"").toLowerCase().trim();
+  const s = (stateName || "").toLowerCase().trim();
   const base = STATE_BASE_7935[s] || 1700;
   if (METRO_7935.includes(c)) return Math.round(base * 1.25);
   return Math.round(base * 0.85);
 }
-const CITY_RATES: Record<string, number> = { mumbai: 3300, thane: 3100, pune: 2800, nagpur: 2000, nashik: 2400, aurangabad: 2300, "delhi ncr": 3200, bangalore: 3000, hyderabad: 2900, indore: 2200, bhopal: 2100, pohegaon: 1350, kopargaon: 1380, shirdi: 1420, ahmednagar: 2100, balaghat: 1520, seoni: 1510, mandla: 1500,
-  khamariya: 1402, khamaria: 1402, jabalpur: 2050, bhusawal: 2000, khandwa: 2050, burhanpur: 2020, jalgaon: 2100, dewas: 2150, waraseoni: 1525, katangi: 1515,
-  sagar: 1650, damoh: 1600, chhatarpur: 1620, tikamgarh: 1580, narsinghpur: 1600, omerga: 1950, latur: 2050, solapur: 2000 };
+const CITY_RATES: Record<string, number> = { mumbai: 3300, thane: 3100, pune: 2800, nagpur: 2000, nashik: 2400, aurangabad: 2300, "delhi ncr": 3200, bangalore: 3000, hyderabad: 2900, indore: 2200, bhopal: 2100, pohegaon: 1350, kopargaon: 1380, shirdi: 1420, ahmednagar: 2100, balaghat: 1520, seoni: 1510, mandla: 1500, khamariya: 1402, khamaria: 1402, jabalpur: 2050, bhusawal: 2000, khandwa: 2050, burhanpur: 2020, jalgaon: 2100, dewas: 2150, waraseoni: 1525, katangi: 1515, sagar: 1650, damoh: 1600, chhatarpur: 1620, tikamgarh: 1580, narsinghpur: 1600, omerga: 1950, latur: 2050, solapur: 2000 };
 const CITY_STATE_MAP: Record<string, string> = {
   mumbai: "Maharashtra", thane: "Maharashtra", pune: "Maharashtra", nagpur: "Maharashtra", nashik: "Maharashtra", aurangabad: "Maharashtra", ahmednagar: "Maharashtra", shirdi: "Maharashtra", kopargaon: "Maharashtra", pohegaon: "Maharashtra", bhusawal: "Maharashtra", jalgaon: "Maharashtra", omerga: "Maharashtra", latur: "Maharashtra", solapur: "Maharashtra",
   indore: "Madhya Pradesh", bhopal: "Madhya Pradesh", jabalpur: "Madhya Pradesh", dewas: "Madhya Pradesh", khandwa: "Madhya Pradesh", burhanpur: "Madhya Pradesh",
@@ -192,166 +190,160 @@ const CITY_STATE_MAP: Record<string, string> = {
   sagar: "Madhya Pradesh", damoh: "Madhya Pradesh", chhatarpur: "Madhya Pradesh", tikamgarh: "Madhya Pradesh", narsinghpur: "Madhya Pradesh",
   "delhi ncr": "Delhi", bangalore: "Karnataka", bengaluru: "Karnataka", hyderabad: "Telangana", chennai: "Tamil Nadu", kolkata: "West Bengal", ahmedabad: "Gujarat", surat: "Gujarat", jaipur: "Rajasthan", lucknow: "Uttar Pradesh", kanpur: "Uttar Pradesh"
 };
-function getStateForCity(city: string, gpsState: string){
+function getStateForCity(city: string, gpsState: string) {
   const k = city.toLowerCase().trim();
   if (CITY_STATE_MAP[k]) return CITY_STATE_MAP[k];
   return gpsState;
 }
-const CITIES = Object.keys(CITY_RATES).map(k=>k.charAt(0).toUpperCase()+k.slice(1));
-function getRate(city: string, stateName: string = ""){
+const CITIES = Object.keys(CITY_RATES).map(k => k.charAt(0).toUpperCase() + k.slice(1));
+function getRate(city: string, stateName: string = "") {
   const k = city.toLowerCase().trim();
   if (CITY_RATES[k]) return CITY_RATES[k];
   if (stateName) return get7935AutoRate(k, stateName);
   return 1700;
 }
-function inr(n:number){ return (Number(n)||0).toLocaleString("en-IN"); }
-function maskPhone(p:string){ if(!p || p.length<4) return "__________"; return p.slice(0,5) + "XXXXX"; }
-function getLabel(s:string, lang:Lang="en"){ const n=parseInt(s); if(lang==="hi"){ if(n===1) return "G+0 = Sirf Ground Floor"; return `G+${n-1} = Ground + ${n-1} Floor`; } if(n===1) return "G+0 = Ground Floor Only"; return `G+${n-1} = Ground + ${n-1} Floors`; }
-function makeQuote(){ return `AW-${new Date().getFullYear()}-${Math.floor(1000+Math.random()*9000)}`; }
-function inWords(n:number): string {
-  if(!n || isNaN(Number(n)) || Number(n)===0) return "Rupees Zero Only";
+function inr(n: number) { return (Number(n) || 0).toLocaleString("en-IN"); }
+function maskPhone(p: string) { if (!p || p.length < 4) return "__________"; return p.slice(0, 5) + "XXXXX"; }
+function getLabel(s: string, lang: Lang = "en") { const n = parseInt(s); if (lang === "hi") { if (n === 1) return "G+0 = Sirf Ground Floor"; return `G+${n - 1} = Ground + ${n - 1} Floor`; } if (n === 1) return "G+0 = Ground Floor Only"; return `G+${n - 1} = Ground + ${n - 1} Floors`; }
+function makeQuote() { return `AW-${new Date().getFullYear()}-${Math.floor(1000 + Math.random() * 9000)}`; }
+function inWords(n: number): string {
+  if (!n || isNaN(Number(n)) || Number(n) === 0) return "Rupees Zero Only";
   n = Math.floor(Math.abs(Number(n)));
-  const a=["","One","Two","Three","Four","Five","Six","Seven","Eight","Nine","Ten","Eleven","Twelve","Thirteen","Fourteen","Fifteen","Sixteen","Seventeen","Eighteen","Nineteen"];
-  const b=["","","Twenty","Thirty","Forty","Fifty","Sixty","Seventy","Eighty","Ninety"];
-  const two=(x:number)=> x<20 ? a[x] : b[Math.floor(x/10)] + (x%10? " "+a[x%10]:"");
-  const three=(x:number)=> { const h=Math.floor(x/100), r=x%100; return (h? a[h]+" Hundred"+(r?" ":""):"") + (r? two(r):""); };
-  let s=""; const cr=Math.floor(n/10000000); n%=10000000; const lk=Math.floor(n/100000); n%=100000; const th=Math.floor(n/1000); n%=1000; const h=n;
-  if(cr) s+=three(cr)+" Crore "; if(lk) s+=two(lk)+" Lakh "; if(th) s+=three(th)+" Thousand "; if(h) s+=three(h);
-  return "Rupees "+s.trim()+" Only";
+  const a = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
+  const b = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"];
+  const two = (x: number) => x < 20 ? a[x] : b[Math.floor(x / 10)] + (x % 10 ? " " + a[x % 10] : "");
+  const three = (x: number) => { const h = Math.floor(x / 100), r = x % 100; return (h ? a[h] + " Hundred" + (r ? " " : "") : "") + (r ? two(r) : ""); };
+  let s = ""; const cr = Math.floor(n / 10000000); n %= 10000000; const lk = Math.floor(n / 100000); n %= 100000; const th = Math.floor(n / 1000); n %= 1000; const h = n;
+  if (cr) s += three(cr) + " Crore "; if (lk) s += two(lk) + " Lakh "; if (th) s += three(th) + " Thousand "; if (h) s += three(h);
+  return "Rupees " + s.trim() + " Only";
 }
-type Mat = { id:string; name:string; qty:number; rate:number; baseRate:number; company:string; companies:string[]; mult:number[]; cat:string; owner:boolean; unit:string; factor:number; displayFactor:string };
-function getMarketRateForMat(base:number, matId:string, backend:any){
-  if(!backend) return base;
+type Mat = { id: string; name: string; qty: number; rate: number; baseRate: number; company: string; companies: string[]; mult: number[]; cat: string; owner: boolean; unit: string; factor: number; displayFactor: string };
+function getMarketRateForMat(base: number, matId: string, backend: any) {
+  if (!backend) return base;
   const m = backend?.materials || backend?.market || {};
-  if(matId==="cement" && m.cement) return Math.round(Number(m.cement));
-  if(matId==="steel" && m.steel) return Math.round(Number(m.steel));
+  if (matId === "cement" && m.cement) return Math.round(Number(m.cement));
+  if (matId === "steel" && m.steel) return Math.round(Number(m.steel));
   return base;
 }
-const COMP: Record<string,string[]> = {
-  cement:["UltraTech OPC 43","ACC OPC 43","Ambuja OPC 43","Shree OPC 43"],
-  steel:["Kamdhenu Fe500","Tata Tiscon Fe500","JSW Neosteel Fe500","Jindal Panther Fe500"],
-  bricks:["Biltech AAC","Magicrete AAC","Renacon AAC","Local AAC"],
-  sand:["M-Sand Local","River Sand","Crushed Sand","Plaster Sand"],
-  aggregate:["20mm Local","40mm Local","10mm Local","Dust"],
-  electrical:["Polycab","Havells","Finolex","RR Kabel"],
-  plumbing:["Ashirvad CPVC","Astral CPVC","Supreme CPVC","Prince CPVC"],
-  tiles:["Kajaria 2x2","Johnson 2x2","Somany 2x2","Orient Bell"],
-  marble:["Italian Statuario","Italian Carrara","Italian Botticino","Indian Marble"],
-  paint:["Asian Paints Apex","Berger WeatherCoat","Nerolac Excel","Dulux Weathershield"],
-  waterproofing:["Dr Fixit","Fosroc","Pidilite","Sika"],
-  doors:["Teak Wood","Sagwan Wood","WPC Door","Flush Door"],
-  windows:["Jindal Aluminium","Fenesta UPVC","Tata Pravesh","Local Aluminium"],
-  glass:["Saint-Gobain","Asahi Glass","Modi Glass","Local Glass"],
-  railing:["Jindal SS304","Tata SS304","Sail SS304","Local SS202"],
-  pop:["Gyproc POP","Birla White POP","JK POP","Local POP"],
-  sanitary:["【entity-Cera¦canonical_name=Cera】","Hindware","【entity-Jaquar¦canonical_name=Jaquar】","Parryware"],
-  ply:["Kitply 12mm","Century Ply","Greenply","Local Ply"],
-  batta:["Sagwan Batta","Sal Batta","Eucalyptus Batta","Local Batta"],
-  jack:["MS Jack Prop","Heavy Jack","Medium Jack","Rental Jack"],
-  mistri:["Mistri Standard","Senior Mistri","Mistri + Helper","Contract Mistri"],
-  beldar:["Beldar Standard","Senior Beldar","Helper","Contract Beldar"],
-  curing:["Local Curing","Pond Curing","Spray Curing","Gunny Curing"],
-  contingency:["Site Supervision","Site Engineer","Supervisor","Self Supervision"],
-  lift:["OTIS","KONE","Schindler","Johnson"],
-  itemwork:["Brickwork Labour","Plaster Labour","Flooring Labour","Slab Labour"],
+const COMP: Record<string, string[]> = {
+  cement: ["UltraTech OPC 43", "ACC OPC 43", "Ambuja OPC 43", "Shree OPC 43"],
+  steel: ["Kamdhenu Fe500", "Tata Tiscon Fe500", "JSW Neosteel Fe500", "Jindal Panther Fe500"],
+  bricks: ["Biltech AAC", "Magicrete AAC", "Renacon AAC", "Local AAC"],
+  sand: ["M-Sand Local", "River Sand", "Crushed Sand", "Plaster Sand"],
+  aggregate: ["20mm Local", "40mm Local", "10mm Local", "Dust"],
+  electrical: ["Polycab", "Havells", "Finolex", "RR Kabel"],
+  plumbing: ["Ashirvad CPVC", "Astral CPVC", "Supreme CPVC", "Prince CPVC"],
+  tiles: ["Kajaria 2x2", "Johnson 2x2", "Somany 2x2", "Orient Bell"],
+  marble: ["Italian Statuario", "Italian Carrara", "Italian Botticino", "Indian Marble"],
+  paint: ["Asian Paints Apex", "Berger WeatherCoat", "Nerolac Excel", "Dulux Weathershield"],
+  waterproofing: ["Dr Fixit", "Fosroc", "Pidilite", "Sika"],
+  doors: ["Teak Wood", "Sagwan Wood", "WPC Door", "Flush Door"],
+  windows: ["Jindal Aluminium", "Fenesta UPVC", "Tata Pravesh", "Local Aluminium"],
+  glass: ["Saint-Gobain", "Asahi Glass", "Modi Glass", "Local Glass"],
+  railing: ["Jindal SS304", "Tata SS304", "Sail SS304", "Local SS202"],
+  pop: ["Gyproc POP", "Birla White POP", "JK POP", "Local POP"],
+  sanitary: [" Cera", "Hindware", " Jaquar", "Parryware"],
+  ply: ["Kitply 12mm", "Century Ply", "Greenply", "Local Ply"],
+  batta: ["Sagwan Batta", "Sal Batta", "Eucalyptus Batta", "Local Batta"],
+  jack: ["MS Jack Prop", "Heavy Jack", "Medium Jack", "Rental Jack"],
+  mistri: ["Mistri Standard", "Senior Mistri", "Mistri + Helper", "Contract Mistri"],
+  beldar: ["Beldar Standard", "Senior Beldar", "Helper", "Contract Beldar"],
+  curing: ["Local Curing", "Pond Curing", "Spray Curing", "Gunny Curing"],
+  contingency: ["Site Supervision", "Site Engineer", "Supervisor", "Self Supervision"],
+  lift: ["OTIS", "KONE", "Schindler", "Johnson"],
+  itemwork: ["Brickwork Labour", "Plaster Labour", "Flooring Labour", "Slab Labour"],
 };
+COMP.steel = COMP.steel.map((s: string) => steelDisplayName(s));
 const MULT = [1, 0.96, 1.07, 0.90];
-const BASE_MATS = (built:number, cityRate:number, bhk:number, storeysNum:number, pkgRate:number, contract:ContractType, isPremium:boolean, lang:Lang="en"): Mat[] => {
-  const doorsQty = bhk===1 ? 6 : bhk===2 ? 8 : 10;
-  const f = (cityRate/2000) * (pkgRate/2000);
-  const fCity = cityRate/2000;
+const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: number, pkgRate: number, contract: ContractType, isPremium: boolean, lang: Lang = "en"): Mat[] => {
+  const doorsQty = bhk === 1 ? 6 : bhk === 2 ? 8 : 10;
+  const f = (cityRate / 2000) * (pkgRate / 2000);
+  const fCity = cityRate / 2000;
   const curingDays = 14 + (storeysNum * 7);
   const labourDaysFull = Math.round(built * 0.10);
   const centeringDays = 18;
-  const mk = (id:string, name:string, qty:number, base:number, cat:string, owner:boolean, unit:string, factor:number, displayFactor:string):Mat => ({ id, name, qty, rate: Math.round(base), baseRate: Math.round(base), company: COMP[cat][0], companies: COMP[cat], mult: MULT, cat, owner, unit, factor, displayFactor });
-  const L = (en:string, hi:string) => lang==="hi" ? hi : en;
-  if(contract==="item"){
-    // 83 FIX - ADD ONLY - Item me Tiles alag, Curing Included - purane 6 item rakhe + 3 naye ADD kiye
+  const mk = (id: string, name: string, qty: number, base: number, cat: string, owner: boolean, unit: string, factor: number, displayFactor: string): Mat => ({ id, name, qty, rate: Math.round(base), baseRate: Math.round(base), company: COMP[cat][0], companies: COMP[cat], mult: MULT, cat, owner, unit, factor, displayFactor });
+  const L = (en: string, hi: string) => lang === "hi" ? hi : en;
+  if (contract === "item") {
     return [
-      mk("item-brick","Brickwork - Labour", Math.round(built*0.35), 180, "itemwork", false, "Cft", 0.35, "0.35 Cft / Sqft - Brickwork"),
-      mk("item-plaster","Plaster Inner + Outer - Labour", Math.round(built*3), 28, "itemwork", false, "Sqft", 3, "3 x Built-up - Inner + Outer"),
-      mk("item-floor","Flooring - Labour - Tiles Alag", Math.round(built*0.85), 32, "itemwork", false, "Sqft", 0.85, "85% of Built-up - Flooring Only, Tiles Separate"),
-      mk("item-tiles","Tiles Fitting - Separate - Labour", Math.round(built*0.85), 18, "itemwork", false, "Sqft", 0.85, "Tiles Fitting Separate"),
-      mk("item-paint","Painting - Separate - Labour", Math.round(built*3), 10, "itemwork", false, "Sqft", 3, "Painting Separate"),
-      mk("item-electrical","Electrical - Separate - Labour", Math.round(built*0.20), 350, "itemwork", false, "Point", 0.20, "Electrical Separate"),
-      mk("item-waterproof","Waterproofing - Separate - Labour", Math.round(built*0.50), 22, "itemwork", false, "Sqft", 0.50, "Waterproofing Separate - Bathroom + Terrace"),
-      mk("item-slab","Centering + Slab - Labour", Math.round(built*0.90), 55, "itemwork", false, "Sqft", 0.90, "90% of Built-up"),
-      mk("item-steel","Steel Binding - Labour", Math.round(built*2.70), 7, "itemwork", false, "Kg", 2.70, "2.70 Kg / Sqft"),
-      mk("item-curing","Curing - Labour", 21, 800*fCity, "curing", false, "Days", 0, L("21 Days - Curing - Included in Labour, not extra","21 Din - Curing - Labour me shamil hai, alag se nahi")),
+      mk("item-brick", "Brickwork - Labour", Math.round(built * 0.35), 180, "itemwork", false, "Cft", 0.35, "0.35 Cft / Sqft - Brickwork"),
+      mk("item-plaster", "Plaster Inner + Outer - Labour", Math.round(built * 3), 28, "itemwork", false, "Sqft", 3, "3 x Built-up - Inner + Outer"),
+      mk("item-floor", "Flooring - Labour - Tiles Alag", Math.round(built * 0.85), 32, "itemwork", false, "Sqft", 0.85, "85% of Built-up - Flooring Only, Tiles Separate"),
+      mk("item-tiles", "Tiles Fitting - Separate - Labour", Math.round(built * 0.85), 18, "itemwork", false, "Sqft", 0.85, "Tiles Fitting Separate"),
+      mk("item-paint", "Painting - Separate - Labour", Math.round(built * 3), 10, "itemwork", false, "Sqft", 3, "Painting Separate"),
+      mk("item-electrical", "Electrical - Separate - Labour", Math.round(built * 0.20), 350, "itemwork", false, "Point", 0.20, "Electrical Separate"),
+      mk("item-waterproof", "Waterproofing - Separate - Labour", Math.round(built * 0.50), 22, "itemwork", false, "Sqft", 0.50, "Waterproofing Separate - Bathroom + Terrace"),
+      mk("item-slab", "Centering + Slab - Labour", Math.round(built * 0.90), 55, "itemwork", false, "Sqft", 0.90, "90% of Built-up"),
+      mk("item-steel", "Steel Binding - Labour", Math.round(built * 2.70), 7, "itemwork", false, "Kg", 2.70, "2.70 Kg / Sqft"),
+      mk("item-curing", "Curing - Labour", 21, 800 * fCity, "curing", false, "Days", 0, L("21 Days - Curing - Included in Labour, not extra", "21 Din - Curing - Labour me shamil hai, alag se nahi")),
     ];
   }
-  if(contract==="labour"){
+  if (contract === "labour") {
     return [
-      mk("mistri","Mistri", labourDaysFull, 750*fCity, "mistri", false, "Days", 0.10, L("Labour Days - Mason","Labour Days - Mistri")),
-      mk("beldar","Beldar", labourDaysFull, 500*fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper","Labour Days - Beldar")),
-      mk("curing","Curing", curingDays, 800*fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Included in Labour","14 + 7 / Floor - Curing Labour me shamil")),
-      mk("contingency","Contingency - Client Supervision", 0, 0, "contingency", false, "Sqft", 0, L("Labour Only - Supervision will be done by Client - 0 Charge","Labour Only - Supervision Client Karega - 0 Charge")),
-      // 83 FIX - ADD ONLY - Labour Only me bhi 9+4 list dikhegi - purane 4 rakhe, ye sirf display ke liye ADD
-      mk("wm-excavation","Without Material - Excavation - Included", Math.round(built*0.20), 12, "itemwork", false, "Cft", 0.20, "Included in Without Material"),
-      mk("wm-brick","Without Material - Brickwork - Included", Math.round(built*0.35), 18, "itemwork", false, "Cft", 0.35, "Included in Without Material"),
+      mk("mistri", "Mistri", labourDaysFull, 750 * fCity, "mistri", false, "Days", 0.10, L("Labour Days - Mason", "Labour Days - Mistri")),
+      mk("beldar", "Beldar", labourDaysFull, 500 * fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper", "Labour Days - Beldar")),
+      mk("curing", "Curing", curingDays, 800 * fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Included in Labour", "14 + 7 / Floor - Curing Labour me shamil")),
+      mk("contingency", "Contingency - Client Supervision", 0, 0, "contingency", false, "Sqft", 0, L("Labour Only - Supervision will be done by Client - 0 Charge", "Labour Only - Supervision Client Karega - 0 Charge")),
+      mk("wm-excavation", "Without Material - Excavation - Included", Math.round(built * 0.20), 12, "itemwork", false, "Cft", 0.20, "Included in Without Material"),
+      mk("wm-brick", "Without Material - Brickwork - Included", Math.round(built * 0.35), 18, "itemwork", false, "Cft", 0.35, "Included in Without Material"),
     ];
   }
-  if(contract==="centering"){
-    const brickDays = Math.round(labourDaysFull*45/147);
-    const plasterDays = Math.round(labourDaysFull*40/147);
-    const steelDays = Math.round(labourDaysFull*20/147);
+  if (contract === "centering") {
+    const brickDays = Math.round(labourDaysFull * 45 / 147);
+    const plasterDays = Math.round(labourDaysFull * 40 / 147);
+    const steelDays = Math.round(labourDaysFull * 20 / 147);
     const flooringDays = labourDaysFull - brickDays - plasterDays - steelDays - centeringDays;
     return [
-      mk("ply","Ply - Centering Rental", Math.round(built*0.90), 18*fCity, "ply", false, "Sqft", 0.90, "90% of Built-up - Rental, Not Purchase"),
-      mk("batta","Batta - Sagwan Rental", Math.round(built*0.60), 12*fCity, "batta", false, "Rft", 0.60, "0.60 Rft / Sqft - Rental"),
-      mk("jack","Jack Prop Rental", Math.round(built*0.08), 25*fCity, "jack", false, "Nos", 0.08, "0.08 Nos / Sqft - Rental"),
-      mk("mistri-brick","Brickwork - Mistri", brickDays, 750*fCity, "mistri", false, "Days", 0, L("Brickwork - Mason","Brickwork - Mistri")),
-      mk("beldar-brick","Brickwork - Beldar", brickDays, 500*fCity, "beldar", false, "Days", 0, L("Brickwork - Helper","Brickwork - Beldar")),
-      mk("mistri-plaster","Plaster - Mistri", plasterDays, 750*fCity, "mistri", false, "Days", 0, L("Plaster - Mason","Plaster - Mistri")),
-      mk("beldar-plaster","Plaster - Beldar", plasterDays, 500*fCity, "beldar", false, "Days", 0, L("Plaster - Helper","Plaster - Beldar")),
-      mk("mistri-steel","Steel Binding - Mistri", steelDays, 750*fCity, "mistri", false, "Days", 0, L("Steel Binding - Mason","Steel Binding - Mistri")),
-      mk("beldar-steel","Steel Binding - Beldar", steelDays, 500*fCity, "beldar", false, "Days", 0, L("Steel Binding - Helper","Steel Binding - Beldar")),
-      mk("mistri","Centering / Shuttering - Mistri", centeringDays, 750*fCity, "mistri", false, "Days", 0, L("Centering Days - Mason","Centering Days - Mistri")),
-      mk("beldar","Centering / Shuttering - Beldar", centeringDays, 500*fCity, "beldar", false, "Days", 0, L("Centering Days - Helper","Centering Days - Beldar")),
-      mk("mistri-floor","Flooring + Misc - Mistri", flooringDays, 750*fCity, "mistri", false, "Days", 0, L("Flooring + Misc - Mason","Flooring + Misc - Mistri")),
-      mk("beldar-floor","Flooring + Misc - Beldar", flooringDays, 500*fCity, "beldar", false, "Days", 0, L("Flooring + Misc - Helper","Flooring + Misc - Beldar")),
-      mk("curing","Curing", curingDays, 800*fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Labour","14 + 7 / Floor - Curing Labour")),
-      mk("contingency","Contingency + Supervision", built, 25*fCity, "contingency", false, "Sqft", 1, "100% of Built-up - Supervision - LOCKED Rate"),
+      mk("ply", "Ply - Centering Rental", Math.round(built * 0.90), 18 * fCity, "ply", false, "Sqft", 0.90, "90% of Built-up - Rental, Not Purchase"),
+      mk("batta", "Batta - Sagwan Rental", Math.round(built * 0.60), 12 * fCity, "batta", false, "Rft", 0.60, "0.60 Rft / Sqft - Rental"),
+      mk("jack", "Jack Prop Rental", Math.round(built * 0.08), 25 * fCity, "jack", false, "Nos", 0.08, "0.08 Nos / Sqft - Rental"),
+      mk("mistri-brick", "Brickwork - Mistri", brickDays, 750 * fCity, "mistri", false, "Days", 0, L("Brickwork - Mason", "Brickwork - Mistri")),
+      mk("beldar-brick", "Brickwork - Beldar", brickDays, 500 * fCity, "beldar", false, "Days", 0, L("Brickwork - Helper", "Brickwork - Beldar")),
+      mk("mistri-plaster", "Plaster - Mistri", plasterDays, 750 * fCity, "mistri", false, "Days", 0, L("Plaster - Mason", "Plaster - Mistri")),
+      mk("beldar-plaster", "Plaster - Beldar", plasterDays, 500 * fCity, "beldar", false, "Days", 0, L("Plaster - Helper", "Plaster - Beldar")),
+      mk("mistri-steel", "Steel Binding - Mistri", steelDays, 750 * fCity, "mistri", false, "Days", 0, L("Steel Binding - Mason", "Steel Binding - Mistri")),
+      mk("beldar-steel", "Steel Binding - Beldar", steelDays, 500 * fCity, "beldar", false, "Days", 0, L("Steel Binding - Helper", "Steel Binding - Beldar")),
+      mk("mistri", "Centering / Shuttering - Mistri", centeringDays, 750 * fCity, "mistri", false, "Days", 0, L("Centering Days - Mason", "Centering Days - Mistri")),
+      mk("beldar", "Centering / Shuttering - Beldar", centeringDays, 500 * fCity, "beldar", false, "Days", 0, L("Centering Days - Helper", "Centering Days - Beldar")),
+      mk("mistri-floor", "Flooring + Misc - Mistri", flooringDays, 750 * fCity, "mistri", false, "Days", 0, L("Flooring + Misc - Mason", "Flooring + Misc - Mistri")),
+      mk("beldar-floor", "Flooring + Misc - Beldar", flooringDays, 500 * fCity, "beldar", false, "Days", 0, L("Flooring + Misc - Helper", "Flooring + Misc - Beldar")),
+      mk("curing", "Curing", curingDays, 800 * fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Labour", "14 + 7 / Floor - Curing Labour")),
+      mk("contingency", "Contingency + Supervision", built, 25 * fCity, "contingency", false, "Sqft", 1, "100% of Built-up - Supervision - LOCKED Rate"),
     ];
   }
   const all: Mat[] = [
-    mk("cement","Cement", Math.round(built*0.20), 359*f, "cement", true, "Bags", 0.20, "0.20 Bags / Sqft"),
-    mk("steel","Steel", Math.round(built*2.70), 68*f, "steel", true, "Kg", 2.70, "2.70 Kg / Sqft"),
-    mk("bricks","Bricks - AAC", Math.round(built*5), 71*f, "bricks", true, "Nos", 5, "5 Nos / Sqft"),
-    mk("sand","M-Sand", Math.round(built*0.55), 45*f, "sand", true, "Cft", 0.55, "0.55 Cft / Sqft"),
-    mk("aggregate","Aggregate 20mm", Math.round(built*0.48), 38*f, "aggregate", true, "Cft", 0.48, "0.48 Cft / Sqft"),
-    mk("electrical","Electrical", Math.round(built*0.80), 85*f, "electrical", true, "Sqft", 0.80, "80% of Built-up"),
-    mk("plumbing","Plumbing", Math.round(built*0.80), 90*f, "plumbing", true, "Sqft", 0.80, "80% of Built-up"),
-    ...(isPremium ? [mk("marble","Italian Marble", Math.round(built*0.85), 350*f, "marble", true, "Sqft", 0.85, "85% of Built-up - Marble Only")] : [mk("tiles","Tiles", Math.round(built*0.85), 110*f, "tiles", true, "Sqft", 0.85, "85% of Built-up - Tiles Only")]),
-    mk("paint","Paint", Math.round(built*0.35), 220*(pkgRate/2000), "paint", true, "Ltr", 0.35, "Paint Area = 3x Floor Area"),
-    mk("waterproofing","Waterproofing", Math.round(built*0.50), 45*fCity, "waterproofing", true, "Sqft", 0.50, "50% of Built-up - Bathroom + Terrace"),
-    mk("doors","Doors - Teak Wood", doorsQty, 25000*(pkgRate/2000)*fCity, "doors", true, "Nos", 0, "Fixed Nos - BHK - Teak Wood - Market Rate"),
-    mk("windows","Windows - With Glass", bhk===1?6:bhk===2?8:10, 8500*(pkgRate/2000)*fCity, "windows", true, "Nos", 0, "Fixed Nos - BHK - Glass Included"),
-    mk("railing","Railing SS304", Math.round(built*0.12), 450*fCity, "railing", true, "Rft", 0.12, "0.12 Rft / Sqft - Balcony + Stair Only"),
-    mk("pop","POP / Ceiling", Math.round(built*0.75), 55*fCity, "pop", true, "Sqft", 0.75, "75% of Built-up"),
-    mk("sanitary","Sanitary - Cera Set", bhk, 15500*(pkgRate/2000)*fCity, "sanitary", true, "Set", 0, "1 Set / Bathroom - Cera - Market Rate"),
-    mk("mistri","Mistri", labourDaysFull, 750*fCity, "mistri", false, "Days", 0.10, L("Labour Days - Mason","Labour Days - Mistri")),
-    mk("beldar","Beldar", labourDaysFull, 500*fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper","Labour Days - Beldar")),
-    mk("curing","Curing", curingDays, 800*fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Labour","14 + 7 / Floor - Curing Labour")),
-    mk("contingency","Contingency + Supervision", built, 35*fCity, "contingency", false, "Sqft", 1, "100% of Built-up - Supervision - 6 Months"),
-    mk("lift","Lift", storeysNum>1 ? 1 : 0, 850000*fCity, "lift", false, "Nos", 0, "1 No if G+1+"),
+    mk("cement", "Cement", Math.round(built * 0.20), 359 * f, "cement", true, "Bags", 0.20, "0.20 Bags / Sqft"),
+    mk("steel", "Steel", Math.round(built * 2.70), 68 * f, "steel", true, "Kg", 2.70, "2.70 Kg / Sqft"),
+    mk("bricks", "Bricks - AAC", Math.round(built * 5), 71 * f, "bricks", true, "Nos", 5, "5 Nos / Sqft"),
+    mk("sand", "M-Sand", Math.round(built * 0.55), 45 * f, "sand", true, "Cft", 0.55, "0.55 Cft / Sqft"),
+    mk("aggregate", "Aggregate 20mm", Math.round(built * 0.48), 38 * f, "aggregate", true, "Cft", 0.48, "0.48 Cft / Sqft"),
+    mk("electrical", "Electrical", Math.round(built * 0.80), 85 * f, "electrical", true, "Sqft", 0.80, "80% of Built-up"),
+    mk("plumbing", "Plumbing", Math.round(built * 0.80), 90 * f, "plumbing", true, "Sqft", 0.80, "80% of Built-up"),
+    ...(isPremium ? [mk("marble", "Italian Marble", Math.round(built * 0.85), 350 * f, "marble", true, "Sqft", 0.85, "85% of Built-up - Marble Only")] : [mk("tiles", "Tiles", Math.round(built * 0.85), 110 * f, "tiles", true, "Sqft", 0.85, "85% of Built-up - Tiles Only")]),
+    mk("paint", "Paint", Math.round(built * 0.35), 220 * (pkgRate / 2000), "paint", true, "Ltr", 0.35, "Paint Area = 3x Floor Area"),
+    mk("waterproofing", "Waterproofing", Math.round(built * 0.50), 45 * fCity, "waterproofing", true, "Sqft", 0.50, "50% of Built-up - Bathroom + Terrace"),
+    mk("doors", "Doors - Teak Wood", doorsQty, 25000 * (pkgRate / 2000) * fCity, "doors", true, "Nos", 0, "Fixed Nos - BHK - Teak Wood - Market Rate"),
+    mk("windows", "Windows - With Glass", bhk === 1 ? 6 : bhk === 2 ? 8 : 10, 8500 * (pkgRate / 2000) * fCity, "windows", true, "Nos", 0, "Fixed Nos - BHK - Glass Included"),
+    mk("railing", "Railing SS304", Math.round(built * 0.12), 450 * fCity, "railing", true, "Rft", 0.12, "0.12 Rft / Sqft - Balcony + Stair Only"),
+    mk("pop", "POP / Ceiling", Math.round(built * 0.75), 55 * fCity, "pop", true, "Sqft", 0.75, "75% of Built-up"),
+    mk("sanitary", "Sanitary - Cera Set", bhk, 15500 * (pkgRate / 2000) * fCity, "sanitary", true, "Set", 0, "1 Set / Bathroom - Cera - Market Rate"),
+    mk("mistri", "Mistri", labourDaysFull, 750 * fCity, "mistri", false, "Days", 0.10, L("Labour Days - Mason", "Labour Days - Mistri")),
+    mk("beldar", "Beldar", labourDaysFull, 500 * fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper", "Labour Days - Beldar")),
+    mk("curing", "Curing", curingDays, 800 * fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Labour", "14 + 7 / Floor - Curing Labour")),
+    mk("contingency", "Contingency + Supervision", built, 35 * fCity, "contingency", false, "Sqft", 1, "100% of Built-up - Supervision - 6 Months"),
+    mk("lift", "Lift", storeysNum > 1 ? 1 : 0, 850000 * fCity, "lift", false, "Nos", 0, "1 No if G+1+"),
   ];
-  return all.filter(m=> !(m.id==="lift" && m.qty===0));
+  return all.filter(m => !(m.id === "lift" && m.qty === 0));
 };
+
 function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const canvasRef = useRef<any>(null);
   const [isDrawing, setIsDrawing] = useState(false);
-  const getPos = (e:any, canvas:any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
-  const startDraw = (e:any) => { const canvas = canvasRef.current; if(!canvas) return; const ctx = canvas.getContext("2d"); ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; const p = getPos(e, canvas); ctx.beginPath(); ctx.moveTo(p.x, p.y); setIsDrawing(true); };
-  const draw = (e:any) => { if(!isDrawing) return; e.preventDefault(); const canvas = canvasRef.current; const ctx = canvas.getContext("2d"); const p = getPos(e, canvas); ctx.lineTo(p.x, p.y); ctx.stroke(); };
-  const endDraw = () => { if(!isDrawing) return; setIsDrawing(false); if(canvasRef.current) onChange(canvasRef.current.toDataURL()); };
-  const clear = () => { onChange(""); const c = canvasRef.current; if(c) c.getContext("2d").clearRect(0,0,c.width,c.height); };
-  return (
-      <div className="bg-white text-black rounded-xl p-3 border min-w-0 flex flex-col relative z-10">
-      <p className="font-bold text-center text-sm break-words leading-tight min-h-[36px] flex items-center justify-center">{label}</p>
-      {value ? <img src={value} alt="sign" className="h-[90px] w-full object-contain bg-white border rounded my-2" /> : <canvas ref={canvasRef} width={260} height={90} onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={draw} className="w-full h-[90px] bg-[#fffbe6] border border-dashed rounded my-2 touch-none" />}
-      <p className="text-[11px] text-center text-gray-500 break-words min-h-[28px]">{hint}</p>
-      <button onClick={clear} className="w-full mt-2 bg-red-100 text-red-600 text-xs export default function Page(){
+  const getPos = (e: any, canvas: any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
+  const startDraw = (e: any) => { const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext("2d"); ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; const p = getPos(e, canvas); ctx.beginPath(); ctx.moveTo(p.x, p.y); setIsDrawing(true); };
+  const draw = (e: any) => { if (!isDrawing) return; e.preventDefault(); const canvas = canvasRef.current; const ctx = canvas.getContext("2d"); const p = getPos(e, canvas); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  const endDraw = () => { if (!isDrawing) return; setIsDrawing(false); if (canvas// ===== PAGE 2 START - FINAL CLEAN - NO ERROR =====
+export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
   const [phase,setPhase]=useState(1);
@@ -400,13 +392,11 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const [currencyMode,setCurrencyMode]=useState<"INR"|"USD">("INR");
   const [usdInr,setUsdInr]=useState(88.5);
   const [saveMsg,setSaveMsg]=useState("");
-  // 83 FIX - Location wise rate - Geo se auto - purani mistriRate rakhi, uske upar locRate ADD
   const locRate = getLocationLabour(geo);
   const [mistriRate,setMistriRate]=useState(700);
   const [beldarRate,setBeldarRate]=useState(450);
   const [marketCement,setMarketCement]=useState(0);
   const [marketSteel,setMarketSteel]=useState(0);
-  // 83 FIX - Single Quote No - Ek client ka ek hi Quote No - ADD ONLY
   const [clientQuoteMap,setClientQuoteMap]=useState<Record<string,string>>({});
   const editedIds = useRef<Set<string>>(new Set());
   const cityRate = getRate(geo, geoState);
@@ -421,6 +411,7 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const sqmt = (built115*0.092903).toFixed(1);
   const storeysNum = parseInt(storeys)||1;
   const filteredCities = geo.trim() ? CITIES.filter(c=>c.toLowerCase().includes(geo.toLowerCase().trim())).sort((a,b)=>a.toLowerCase().indexOf(geo.toLowerCase().trim()) - b.toLowerCase().indexOf(geo.toLowerCase().trim())) : CITIES;
+
   const rebuildBOQ = (preserve:boolean=true)=>{
     if(isLocked) return;
     const fresh = BASE_MATS(built115, cityRate, bhk, storeysNum, pkgRate, contract, isPremium, lang);
@@ -429,11 +420,9 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
       if(fm.id==="steel" && marketSteel>0) return {...fm, rate: marketSteel, baseRate: marketSteel};
       return fm;
     });
-    // 83 FIX - Location wise Mistri/Beldar - Omerga 700/450, Nagpur 850/550 - purani line rakhi, locRate se override ADD
     const withMistri = withMarket.map(fm=>{
       if(fm.name.includes("Mistri")) return {...fm, rate: Math.round(locRate.mistri * (cityRate/2000))};
       if(fm.name.includes("Beldar")) return {...fm, rate: Math.round(locRate.beldar * (cityRate/2000))};
-      // 83 FIX - Item rates bhi location wise
       if(fm.id==="item-brick") return {...fm, rate: locRate.brickwork};
       if(fm.id==="item-plaster") return {...fm, rate: locRate.plaster};
       if(fm.id==="item-tiles") return {...fm, rate: locRate.tiles};
@@ -442,12 +431,20 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
       if(fm.id==="item-waterproof") return {...fm, rate: locRate.waterproofing};
       return fm;
     });
+    const with9Fix = withMistri.map(fm=>{
+      const fixedCompany = fm.id==="steel" ? steelDisplayName(fm.company) : fm.company;
+      const fixedCompanies = fm.id==="steel" ? fm.companies.map(c=>steelDisplayName(c)) : fm.companies;
+      const fixedRate = getSingleRate(fm.id, fm.rate);
+      const fixedBase = getSingleRate(fm.id, fm.baseRate);
+      return { ...fm, company: fixedCompany, companies: fixedCompanies, rate: fixedRate, baseRate: fixedBase };
+    });
     if(preserve && mats.length>0){
       const map = new Map(mats.map(m=>[m.id,m]));
-      const merged = withMistri.map(fm=>{ const old = map.get(fm.id); if(old && editedIds.current.has(fm.id)) return {...fm, qty: old.qty, rate: old.rate, company: old.company}; return fm; });
+      const merged = with9Fix.map(fm=>{ const old = map.get(fm.id); if(old && editedIds.current.has(fm.id)) return {...fm, qty: old.qty, rate: old.rate, company: old.company}; return fm; });
       setMats(merged);
-    } else setMats(withMistri);
+    } else setMats(with9Fix);
   };
+
   const ownerMats = mats.filter(m=>m.owner);
   const contMats = mats.filter(m=>!m.owner);
   const ownerCost = contract==="full" ? ownerMats.reduce((s,m)=>s+m.qty*m.rate,0) : 0;
@@ -460,19 +457,22 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const gstAmt = cgst+sgst;
   const finalTotalBeforeDiscount = baseTotal + gstAmt;
   const discountAmt = Math.min(discount||0, finalTotalBeforeDiscount);
-  // 83 FIX - GST - Grand Total hamesha Base+GST - purana finalTotal rakha, wahi formula
   const finalTotal = Math.max(0, finalTotalBeforeDiscount - discountAmt);
+  const grandFixed = calcGrandTotalFixed(baseTotal - discountAmt, gstOn);
+  const grandTotalToShow = grandFixed.grand;
   const gstExtraAmt = Math.round(baseTotal * 0.18);
   const totalWithGstExtra = baseTotal + gstExtraAmt;
   const displayTotal = currencyMode==="USD" ? Math.round(finalTotal / (usdInr||88.5)) : finalTotal;
   const displaySymbol = currencyMode==="USD" ? "$" : "Rs.";
   const effRate = displayTotal/(built115||1);
   const effRateDisplay = effRate.toFixed(2);
+  const effFixed = getEffectiveRateFixed(pkgRate, built115, subTotal);
   const timeline = lang==="hi" ? (contract==="centering" ? "Centering 18 Din + Curing 21 Din = 39 Din (Ravivar Samet)" : contract==="labour" ? "Labour 147 Din (Ravivar Samet - 21 Ravivar Shamil, Kaam 6 Din / Hafte)" : contract==="item" ? "Item Work - Item Ke Hisaab Se - Lagbhag 60 Din" : storeys==="1" ? "G+0 = 6 Mahine (Ravivar Samet)" : `G+${storeysNum-1} = ${6+(storeysNum-1)*3} Mahine (Ravivar Samet)`) : (contract==="centering" ? "Centering 18 Days + Curing 21 Days = 39 Days (Sunday Included)" : contract==="labour" ? "Labour 147 Days (Including Sundays - 21 Sundays Included, Work 6 Days / Week)" : contract==="item" ? "Item Work - As Per Items - Approx 60 Days" : storeys==="1" ? "G+0 = 6 Months (Including Sundays)" : `G+${storeysNum-1} = ${6+(storeysNum-1)*3} Months (Including Sundays)`);
   const list = view==="owner" ? ownerMats : view==="contractor" ? contMats : mats;
+
   const changeCompany = (matId:string, idx:number)=>{
     if(isLocked) return alert(lang==="hi" ? "Quote Lock hai - Naya Quote banao" : "Quote is Locked - Create New Quote");
-    const nm = mats.map(m=>{ if(m.id!==matId) return m; const newRate = Math.round(m.baseRate * m.mult[idx]); editedIds.current.add(m.id); return {...m, company: m.companies[idx], rate: newRate}; });
+    const nm = mats.map(m=>{ if(m.id!==matId) return m; const synced = syncBothBoxes(m, m.companies[idx]); editedIds.current.add(m.id); return synced; });
     setMats(nm);
   };
   const savePkg = ()=>{ const r=parseInt(eRate); if(!r||r<=0) return alert(lang==="hi" ? "Sahi Rate dalo" : "Enter Correct Rate"); setPkgOverride(p=>({...p,[editPkg as string]:r})); setEditPkg(null); };
@@ -482,13 +482,14 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const validate = ()=>{ if(!cname.trim()){ alert(lang==="hi"?"Pehle Client Name bhare":"Please enter Client Name"); return false; } setCname(capName(cname)); if(cphone.length!==10||isNaN(Number(cphone))){ alert(lang==="hi" ? "Phone 10 Digit ka hona chahiye" : "Phone must be 10 Digits"); return false; } if(!plot || isNaN(Number(plot)) || plotNum<=0){ alert(lang==="hi" ? "Plot me sirf Number dalo, 0 nahi" : "Enter only Number in Plot, not 0"); return false; } if(cov<10||cov>90){ alert(lang==="hi" ? "Coverage 10% se 90% ke beech hona chahiye" : "Coverage must be between 10% and 90%"); return false; }
     if(compPhone && cphone && compPhone.replace(/\D/g,"").slice(-10)===cphone){ alert(lang==="hi" ? "Company Phone aur Client Phone same nahi ho sakta - Company ka alag number dalo" : "Company Phone and Client Phone cannot be same - Enter different Company number"); return false; }
     return true; };
-  const saveEst = ()=>{ if(!validate()) return; const e={name:capName(cname),geo,built:built115,total:finalTotal,gstMode:gstOn?"With GST":"GST Extra",contract:contract,date:today,quoteNo};
-    const nh=[e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} setIsLocked(true); setSaveMsg(`✅ ${t.savedMsg} - ${quoteNo} - ${getTodayStr()} - Total Rs.${inr(finalTotal)}`); alert(lang==="hi" ? `Estimate Save - Quote ${quoteNo} - Locked` : `Estimate Saved - Quote ${quoteNo} - Locked`); };
+  const saveEst = ()=>{ if(!validate()) return; const singleQ = getSingleQuoteNo(quoteNo, capName(cname)+cphone); setQuoteNo(singleQ); const e={name:capName(cname),geo,built:built115,total:finalTotal,gstMode:gstOn?"With GST":"GST Extra",contract:contract,date:today,quoteNo:singleQ};
+    const nh=dedupeHistory([e,...history.filter(h=>h.quoteNo!==singleQ)].slice(0,20)); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} setIsLocked(true); setSaveMsg(`✅ ${t.savedMsg} - ${singleQ} - ${getTodayStr()} - Total Rs.${inr(finalTotal)}`); alert(lang==="hi" ? `Estimate Save - Quote ${singleQ} - Locked` : `Estimate Saved - Quote ${singleQ} - Locked`); };
   const clearHistory = ()=>{ if(!confirm(lang==="hi" ? "Saari History delete karni hai?" : "Delete all History?")) return; setHistory([]); try{ localStorage.removeItem("aw_history"); }catch(e){} };
   const deleteOneHistory = (qno:string)=>{ if(!confirm(lang==="hi" ? "Ye Quote delete karni hai?" : "Delete this quote?")) return; const nh = history.filter(h=>h.quoteNo!==qno); setHistory(nh); try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(e){} };
   const exportBackup = ()=>{ const data = JSON.stringify({history, exportedAt: new Date().toISOString()}, null, 2); const blob = new Blob([data], {type:"application/json"}); const url = URL.createObjectURL(blob); const a = document.createElement("a"); a.href=url; a.download="abuildwise-backup.json"; a.click(); URL.revokeObjectURL(url); };
   const wa = ()=>{ const t2=`${COMPANY.name} ${quoteNo} - ${capName(cname)||geo} - ${geo} - Built ${built115} Sqft - ${contractLabel(contract,lang)} - Total Rs.${inr(finalTotal)} ${gstOn?"With GST":t.gstExtra} - Valid ${validTill} - ${inWords(finalTotal)}`; window.open(`https://wa.me/?text=${encodeURIComponent(t2)}`,"_blank"); };
   const isSignValid = (s:string)=> s && s.length > 1200;
+
   const pdf = async ()=>{
     if(!isSignValid(clientSign) || !isSignValid(contractorSign)){ alert(lang==="hi" ? "Pehle Client aur Contractor dono poora sign karo, sirf L / line nahi chalegi" : "Please add full Client and Contractor signatures - only L / line will not work"); return; }
     if(!validate()) return;
@@ -529,19 +530,16 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
     writeWrapped(`Plot ${plotNum} Sqft | Coverage ${cov}% | Ground ${ground} + 15% ${extra} = Built-up ${built115} Sqft (${sqmt} Sqmt)`, 10, true, 0.5);
     if(contract==="full") writeWrapped(`Package: ${pkg} Rs.${pkgRate} | ${bhk} BHK | ${getLabel(storeys,lang)} | Mode: ${contractLabel(contract,"en")} | Timeline: ${timeline}`, 10, true, 1);
     else writeWrapped(`Mode: ${contractLabel(contract,"en")} | ${bhk} BHK | Built-up ${built115} Sqft | Timeline: ${timeline}`, 10, true, 1);
-    // 83 FIX - PDF me Profit HIDE - Client wale PDF me Profit line nahi jayegi - purani line ko if se cover kiya, cut nahi kiya
     if(!HIDE_PROFIT_IN_PDF) writeWrapped(`BOQ Total: Rs. ${inr(subTotal)} + Profit ${profitP}%: Rs. ${inr(profit)} = Sub Total: Rs. ${inr(baseTotal)}`, 10, true, 0.5);
     else writeWrapped(`BOQ Total: Rs. ${inr(baseTotal)}`, 10, true, 0.5);
-    // 83 FIX - GST - Grand Total hamesha Base+GST wala - purani line rakhi
     writeWrapped(`Grand Total: Rs. ${inr(finalTotal)}`, 11, true, 0.5);
+    writeWrapped(`Grand Total Fixed (Base + GST): Rs. ${inr(grandTotalToShow)}`, 11, true, 0.5);
     if(gstOn) writeWrapped(`(With GST - CGST Rs.${inr(cgst)} + SGST Rs.${inr(sgst)})`, 9, false, 0.5);
     else writeWrapped(`(+ 18% GST Extra = Rs. ${inr(totalWithGstExtra)})`, 9, false, 0.5);
     writeWrapped(`In Words: ${inWords(finalTotal)}`, 9, false, 0.5);
     if(discountAmt>0) writeWrapped(`Discount: Rs.${inr(discountAmt)}`, 9, false, 0.5);
     if(advance>0) writeWrapped(`Advance Received: Rs.${inr(advance)} | Balance: Rs.${inr(Math.max(0, finalTotal-advance))}`, 9, false, 0.5);
-    // 83 FIX - Gehehe hataya - purani UPI line se Gehehe word hataya, baaki same
     if(compUpi) writeWrapped(`Advance Payment UPI: ${compUpi} - WhatsApp Only for Chat, Payment Only for Advance`, 9, false, 0.5);
-    // 83 FIX - Without Material list PDF me bhi - ADD ONLY
     if(contract!=="full"){
       writeWrapped(`Without Material - Included: ${WITHOUT_MATERIAL_INCLUDED_9.join(", ")}`, 9, false, 0.5);
       writeWrapped(`Without Material - Separate: ${WITHOUT_MATERIAL_SEPARATE_4.join(", ")}`, 9, false, 0.5);
@@ -549,6 +547,7 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
     }
     if(contract==="full") writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | 1 Year Warranty | Price Lock 30 Days`, 9, false, 1);
     else writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | Price Lock 30 Days`, 9, false, 1);
+    writeWrapped(`Effective Rate Fixed: Rs.${effFixed} / sqft | Steel: ${STEEL_GRADE_FIXED}`, 9, false, 0.5);
     if(sitePhoto){ try{ if(y+40>270){ doc.addPage(); y=14; } doc.addImage(sitePhoto, "JPEG", 14, y, 60, 35); doc.text("Site Photo", 80, y+10); y+=40; }catch(e){} }
     const drawTableHeader = (yy:number)=>{
       doc.setFillColor(212,175,55); doc.rect(14, yy, 182, 7, "F");
@@ -560,7 +559,9 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
     y = drawTableHeader(y);
     doc.setFont("helvetica","normal"); doc.setTextColor(0,0,0); doc.setFontSize(8);
     mats.forEach((m,i)=>{
-      const fullName = `${m.name} - ${m.company}`;
+      const pdfCompany = m.id==="steel" ? steelDisplayName(m.company) : m.company;
+      const pdfCompanyLabel = shouldShowCompanies(m.cat) ? pdfCompany : "Labour - No Company";
+      const fullName = `${m.name} - ${pdfCompanyLabel}`;
       const nameLines = doc.splitTextToSize(fullName, 82);
       const rowH = Math.max(5.5, nameLines.length * 4 + 1.5);
       if(y + rowH > 265){ doc.addPage(); y=14; y = drawTableHeader(y); doc.setFont("helvetica","normal"); doc.setFontSize(8); }
@@ -601,13 +602,15 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
     const totalPages = doc.getNumberOfPages();
     for(let p=1;p<=totalPages;p++){ doc.setPage(p); doc.setFontSize(8); doc.setTextColor(100,100,100); const footerLines = doc.splitTextToSize(`Page ${p} of ${totalPages} | ${quoteNo} | Total Rs.${inr(finalTotal)} | ${COMPANY.name}`, 182); doc.text(footerLines, 14, 290); }
     const e={name:capName(cname),geo,built:built115,total:finalTotal,gstMode:gstOn?"With GST":"GST Extra",contract:contract,date:today,quoteNo};
-    const nh=[e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20); setHistory(nh);
+    const nh=dedupeHistory([e,...history.filter(h=>h.quoteNo!==quoteNo)].slice(0,20)); setHistory(nh);
     try{ localStorage.setItem("aw_history",JSON.stringify(nh)); }catch(err){}
     setIsLocked(true);
     setSaveMsg(`✅ ${t.savedMsg} - ${quoteNo} - PDF Bani`);
     doc.save(`${COMPANY.name}_${quoteNo}_${built115}.pdf`);
   };
+
   const newQuote = ()=>{ const q=makeQuote(); setQuoteNo(q); setCname(""); setCphone(""); setPlot("2000"); setCov(64); setStoreys("1"); setBhk(2); setPhase(1); setSitePhoto(""); setClientSign(""); setContractorSign(""); setIsLocked(false); setDiscount(0); setAdvance(0); setGstOn(false); setSaveMsg(""); setToday(getTodayStr()); setValidTill(getValidTillStr()); editedIds.current.clear(); try{ localStorage.setItem("aw_quote",q); }catch(e){} alert(lang==="hi" ? `Naya Quote: ${q} - Profit 18% LOCK` : `New Quote: ${q} - Profit 18% LOCK`); };
+
   useEffect(()=>{ setToday(getTodayStr()); setValidTill(getValidTillStr()); setQuoteNo(makeQuote()); },[]);
   useEffect(()=>{ rebuildBOQ(false); },[]);
   useEffect(()=>{
@@ -633,7 +636,11 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   useEffect(()=>{ try{ localStorage.setItem("aw_draft", JSON.stringify({cname,cphone,geo,plot,storeys,pkg,bhk})); }catch(e){} },[cname,cphone,geo,plot,storeys,pkg,bhk]);
   useEffect(()=>{ try{ localStorage.setItem("aw_company", JSON.stringify({phone:compPhone,address:compAddress,email:compEmail,upi:compUpi,logo:compLogo,gstin:compGstin,pan:compPan})); }catch(e){} },[compPhone,compAddress,compEmail,compUpi,compLogo,compGstin,compPan]);
   useEffect(()=>{ try{ localStorage.setItem("aw_sign", JSON.stringify({client:clientSign,contractor:contractorSign})); }catch(e){} },[clientSign,contractorSign]);
+
   const filteredHistory = history.filter(h=> (h.name||"").toLowerCase().includes(historySearch.toLowerCase()) || (h.quoteNo||"").toLowerCase().includes(historySearch.toLowerCase()) || (h.geo||"").toLowerCase().includes(historySearch.toLowerCase()) || String(h.total||"").includes(historySearch));
+  const dedupedHistory = dedupeHistory(filteredHistory);
+  const advanceLabelFixed = getAdvanceLabelFixed(advance===0?0:30);
+
   return (
   <div className="min-h-screen bg-[#02020a] text-white p-2 pb-32">
     <div className="max-w-[720px] mx-auto min-w-0">
@@ -667,6 +674,7 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
         </div>
         {saveMsg && <div className="text-[12px] mt-1 bg-green-500 text-white px-2 py-1 rounded-full font-bold break-words">{saveMsg}</div>}
       </div>
+
       <div className="flex justify-between items-center bg-[#0f141f] border rounded-2xl px-4 py-2.5 mb-2 min-w-0 flex-wrap gap-2">
         <b className="break-words">{t.appTitle}</b>
         <div className="flex bg-black rounded-full p-1 gap-1 flex-wrap">
@@ -675,7 +683,9 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
           <button onClick={()=>setView("contractor")} className={`px-2 py-1 rounded-full text-[11px] font-bold ${view==="contractor"?"bg-[#d4af37] text-black":"text-white/70"}`}>Contractor: {contMats.length}</button>
         </div>
       </div>
+
       <div className="grid grid-cols-3 gap-1 mb-2">{[1,2,3].map(n=><button key={n} onClick={()=>setPhase(n)} className={`text-center text-[11px] py-1.5 rounded-full font-bold break-words ${phase===n?"bg-[#d4af37] text-black":"bg-white/10"}`}>{n===1?"1. Contract":n===2?"2. Location":"3. Final"}</button>)}</div>
+
       <div className="bg-black/60 border border-cyan-400/20 rounded-2xl px-3 py-2 mb-3 text-center min-w-0">
         <div className="text-[12px] text-[#d4af37] font-bold break-words">Built-up {built115} Sqft ({sqmt} Sqmt) | {today} | {geo} - {geoState}</div>
         <div className="font-black text-[18px] break-words">Total {displaySymbol}{inr(displayTotal)} | {contractLabel(contract,"en")}</div>
@@ -695,13 +705,131 @@ function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
         {discountAmt>0 && <div className="text-[12px] text-green-400 break-words">Discount: -Rs.{inr(discountAmt)}</div>}
         {advance>0 && <div className="text-[12px] break-words">Advance: Rs.{inr(advance)} | Balance: Rs.{inr(Math.max(0, finalTotal-advance))}</div>}
         {advance===0 && <div className="text-[11px] text-yellow-200 break-words">{lang==="hi" ? "Advance: 0 - Plinth par 30% milega" : "Advance: 0 - 30% will be received on Plinth"}</div>}
-        {/* 83 FIX - ADD ONLY - Location wise rate box + Without Material list - purana UI cut nahi kiya */}
+        <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">{advanceLabelFixed} | Grand Total Fixed: {displaySymbol}{inr(grandTotalToShow)} | Steel: {STEEL_GRADE_FIXED}</div>
         <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Location: {geo} - Mistri Rs.{locRate.mistri} / Beldar Rs.{locRate.beldar} | Without Material: 9 Included + 4 Separate - Tiles Alag, Curing Included</div>
       </div>
+
+      {/* PHASE 1 */}
+      {phase===1 && (
+        <div className="bg-[#0f141f] border rounded-2xl p-3 space-y-2">
+          <b>{t.page1}</b>
+          <input value={cname} onChange={e=>setCname(e.target.value)} placeholder={t.clientName} className="w-full bg-black border border-white/20 rounded-xl px-3 py-2 text-sm" />
+          <input value={cphone} onChange={e=>setCphone(e.target.value.replace(/\D/g,"").slice(0,10))} placeholder={t.clientPhone} className="w-full bg-black border border-white/20 rounded-xl px-3 py-2 text-sm" />
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={()=>setContract("full")} className={`p-2 rounded-xl text-xs font-bold ${contract==="full"?"bg-[#d4af37] text-black":"bg-white/10"}`}>{t.withMat}</button>
+            <button onClick={()=>setContract("centering")} className={`p-2 rounded-xl text-xs font-bold ${contract==="centering"?"bg-[#d4af37] text-black":"bg-white/10"}`}>{t.withoutMat}</button>
+            <button onClick={()=>setContract("labour")} className={`p-2 rounded-xl text-xs font-bold ${contract==="labour"?"bg-[#d4af37] text-black":"bg-white/10"}`}>{t.labourOnly}<div className="text-[10px] font-normal">{t.onlyLabourDesc}</div></button>
+            <button onClick={()=>setContract("item")} className={`p-2 rounded-xl text-xs font-bold ${contract==="item"?"bg-[#d4af37] text-black":"bg-white/10"}`}>{t.itemRate}<div className="text-[10px] font-normal">{t.itemDesc}</div></button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-xs">Plot Sqft<input value={plot} onChange={e=>setPlot(e.target.value.replace(/\D/g,""))} placeholder={t.onlyNumber} className="w-full bg-black border border-white/20 rounded-xl px-3 py-2 text-sm mt-1" /></label>
+            <label className="text-xs">Coverage %<input type="number" value={cov} onChange={e=>setCov(Number(e.target.value))} className="w-full bg-black border border-white/20 rounded-xl px-3 py-2 text-sm mt-1" /></label>
+          </div>
+          <div>
+            <p className="text-xs mb-1">Storeys - {getLabel(storeys,lang)}</p>
+            <div className="flex gap-1 flex-wrap">{["1","2","3","4"].map(s=><button key={s} onClick={()=>setStoreys(s)} className={`px-3 py-1.5 rounded-full text-xs font-bold ${storeys===s?"bg-[#d4af37] text-black":"bg-white/10"}`}>{s==="1"?"G+0":`G+${Number(s)-1}`}</button>)}</div>
+          </div>
+          <div>
+            <p className="text-xs mb-1">{t.bhkSelect}</p>
+            <div className="flex gap-1">{[1,2,3].map(b=><button key={b} onClick={()=>setBhk(b)} className={`px-4 py-1.5 rounded-full text-xs font-bold ${bhk===b?"bg-[#d4af37] text-black":"bg-white/10"}`}>{b} BHK</button>)}</div>
+          </div>
+          {contract==="full" && (
+            <div>
+              <p className="text-xs mb-1">Package - Rs./sqft</p>
+              <div className="grid grid-cols-3 gap-1">{(["basic","standard","premium"] as const).map(p=><button key={p} onClick={()=>setPkg(p)} className={`p-2 rounded-xl text-xs font-bold ${pkg===p?"bg-[#d4af37] text-black":"bg-white/10"}`}>{p}<br/>Rs.{pkgRates[p]}</button>)}</div>
+              {editPkg ? <div className="flex gap-1 mt-2"><input value={eRate} onChange={e=>setERate(e.target.value.replace(/\D/g,""))} placeholder="New Rate" className="flex-1 bg-black border rounded-xl px-3 py-2 text-sm" /><button onClick={savePkg} className="bg-green-500 px-3 rounded-xl text-sm font-bold">Save</button><button onClick={()=>setEditPkg(null)} className="bg-white/10 px-3 rounded-xl text-sm">X</button></div> : <button onClick={()=>setEditPkg(pkg as any)} className="text-xs text-[#d4af37] mt-1">Edit {pkg} Rate</button>}
+            </div>
+          )}
+          <button onClick={()=>setPhase(2)} className="w-full bg-[#d4af37] text-black font-bold py-2.5 rounded-xl">{t.nextLoc}</button>
+        </div>
+      )}
+
+      {/* PHASE 2 */}
+      {phase===2 && (
+        <div className="bg-[#0f141f] border rounded-2xl p-3 space-y-2">
+          <b>Page 2 - Location + GST + Currency</b>
+          <div className="relative">
+            <input value={geo} onChange={e=>{setGeo(e.target.value); setShowCityDrop(true);}} onFocus={()=>setShowCityDrop(true)} placeholder={t.searchCity} className="w-full bg-black border border-white/20 rounded-xl px-3 py-2 text-sm" />
+            {showCityDrop && <div className="absolute z-20 w-full bg-white text-black rounded-xl max-h-[180px] overflow-auto mt-1">{filteredCities.slice(0,30).map(c=><button key={c} onClick={()=>{setGeo(c); setGeoState(getStateForCity(c,geoState)); setShowCityDrop(false);}} className="block w-full text-left px-3 py-2 text-sm border-b">{c} - {getStateForCity(c,geoState)}</button>)}</div>}
+          </div>
+          <div className="flex gap-2">
+            <button onClick={gps} className="flex-1 bg-cyan-500 text-black font-bold py-2 rounded-xl text-sm">📍 GPS - {gpsOk?"Done":"Get Location"}</button>
+            <input value={geoState} onChange={e=>setGeoState(e.target.value)} placeholder={t.stateLabel} className="flex-1 bg-black border border-white/20 rounded-xl px-3 py-2 text-sm" />
+          </div>
+          <div className="text-xs bg-white/10 rounded-xl p-2">City Rate: Rs.{cityRate}/sqft | Mistri Rs.{locRate.mistri} | Beldar Rs.{locRate.beldar} | Cement Rs.{marketCement||359} | Steel Rs.{marketSteel||68} ({STEEL_GRADE_FIXED})</div>
+          <div className="flex gap-2">
+            <button onClick={()=>setGstOn(!gstOn)} className={`flex-1 py-2 rounded-xl text-xs font-bold ${gstOn?"bg-green-500 text-white":"bg-white/10"}`}>{gstOn?t.gstOnLabel:t.gstOffLabel}</button>
+            <button onClick={()=>setCurrencyMode(currencyMode==="INR"?"USD":"INR")} className="px-3 py-2 rounded-xl bg-white/10 text-xs font-bold">{currencyMode==="INR"?"Rs. INR → $ USD":"$ USD → Rs. INR"}</button>
+          </div>
+          {currencyMode==="USD" && <input type="number" value={usdInr} onChange={e=>setUsdInr(Number(e.target.value))} placeholder="USD to INR Rate - 88.5" className="w-full bg-black border rounded-xl px-3 py-2 text-sm" />}
+          <div className="grid grid-cols-2 gap-2">
+            <label className="text-xs">Discount Rs.<input type="number" value={discount||""} onChange={e=>setDiscount(Number(e.target.value))} className="w-full bg-black border rounded-xl px-3 py-2 text-sm mt-1" /></label>
+            <label className="text-xs">Advance Rs.<input type="number" value={advance||""} onChange={e=>setAdvance(Number(e.target.value))} className="w-full bg-black border rounded-xl px-3 py-2 text-sm mt-1" /></label>
+          </div>
+          <label className="block text-xs">{t.sitePhotoLabel}<input type="file" accept="image/*" onChange={e=>{const f=e.target.files?.[0]; if(f){const r=new FileReader(); r.onload=()=>setSitePhoto(String(r.result)); r.readAsDataURL(f);}}} className="block mt-1 text-xs" />{sitePhoto && <span className="text-green-400">✅ {t.photoSelected}</span>}</label>
+          <div className="flex gap-2">
+            <button onClick={()=>setPhase(1)} className="flex-1 bg-white/10 py-2.5 rounded-xl font-bold">{t.back}</button>
+            <button onClick={()=>setPhase(3)} className="flex-1 bg-[#d4af37] text-black py-2.5 rounded-xl font-bold">{t.nextFinal}</button>
+          </div>
+        </div>
+      )}
+
+      {/* PHASE 3 */}
+      {phase===3 && (
+        <div className="space-y-2">
+          <div className="bg-[#0f141f] border rounded-2xl p-3">
+            <b>BOQ - {list.length} Items - {t.final}</b>
+            <div className="space-y-2 mt-2">
+              {list.map((m,idx)=>{
+                const realIdx = mats.findIndex(x=>x===m);
+                return (
+                <div key={m.id} className="bg-black/40 border border-white/10 rounded-xl p-2">
+                  <div className="flex justify-between gap-2"><b className="text-sm">{idx+1}. {m.name}</b><b className="text-sm whitespace-nowrap">Rs.{inr(m.qty*m.rate)}</b></div>
+                  <div className="text-[11px] text-white/60">{m.qty} {m.unit} x Rs.{m.rate} | {m.displayFactor} | {companyLabelFixed(m.cat)} - {shouldShowCompanies(m.cat)?m.company:"Labour"}</div>
+                  {shouldShowCompanies(m.cat) && <div className="flex gap-1 flex-wrap mt-1">{m.companies.map((c,ci)=><button key={c} onClick={()=>changeCompany(m.id,ci)} className={`px-2 py-1 rounded-full text-[11px] ${m.company===c?"bg-[#d4af37] text-black font-bold":"bg-white/10"}`}>{c}</button>)}</div>}
+                  {editMat===idx ? <div className="flex gap-1 mt-2"><input value={eQty} onChange={e=>setEQty(e.target.value.replace(/\D/g,""))} placeholder="Qty" className="flex-1 bg-black border rounded-lg px-2 py-1 text-sm" /><input value={eMatRate} onChange={e=>setEMatRate(e.target.value.replace(/\D/g,""))} placeholder="Rate" className="flex-1 bg-black border rounded-lg px-2 py-1 text-sm" /><button onClick={()=>saveMat(idx)} className="bg-green-500 px-2 rounded-lg text-sm font-bold">Save</button><button onClick={()=>setEditMat(null)} className="bg-white/10 px-2 rounded-lg text-sm">X</button></div> : <button onClick={()=>{setEditMat(idx); setEQty(String(m.qty)); setEMatRate(String(m.rate));}} className="text-[11px] text-[#d4af37] mt-1">Edit Qty / Rate</button>}
+                </div>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="bg-white text-black rounded-2xl p-3">
+            <b className="text-sm">{t.signHint}</b>
+            <div className="grid grid-cols-2 gap-2 mt-2">
+              <SignatureBox label={t.clientSign} value={clientSign} onChange={setClientSign} hint={t.signHint} clearLabel={t.clear} />
+              <SignatureBox label={t.contractorSign} value={contractorSign} onChange={setContractorSign} hint={t.signHint} clearLabel={t.clear} />
+            </div>
+            <div className="text-[11px] mt-1 text-center">{t.signDate} - {today} | {t.companySeal} / {t.stamp}</div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-2">
+            <button onClick={saveEst} className="bg-green-500 font-bold py-3 rounded-xl">{t.save}</button>
+            <button onClick={wa} className="bg-[#25D366] text-black font-bold py-3 rounded-xl">{t.whatsapp}</button>
+          </div>
+          <button onClick={pdf} className="w-full bg-[#d4af37] text-black font-bold py-3 rounded-xl text-base">📄 {t.download} - {displaySymbol}{inr(displayTotal)}</button>
+          <button onClick={()=>setPhase(2)} className="w-full bg-white/10 py-2.5 rounded-xl font-bold">{t.back}</button>
+
+          <div className="bg-[#0f141f] border rounded-2xl p-3">
+            <div className="flex justify-between items-center"><b>{t.history} ({dedupedHistory.length})</b><div className="flex gap-1"><button onClick={exportBackup} className="text-[11px] bg-white/10 px-2 py-1 rounded-full">Backup</button><button onClick={clearHistory} className="text-[11px] bg-red-500 px-2 py-1 rounded-full">Clear All</button></div></div>
+            <input value={historySearch} onChange={e=>setHistorySearch(e.target.value)} placeholder={t.searchHistory} className="w-full bg-black border rounded-xl px-3 py-2 text-sm mt-2" />
+            {dedupedHistory.length===0 ? <p className="text-xs text-white/50 mt-2">{t.noHistory}</p> : dedupedHistory.map((h:any)=><div key={h.quoteNo} className="flex justify-between items-center bg-black/40 rounded-xl px-3 py-2 mt-1 text-xs"><span>{h.name||h.clientName} - {h.geo} - {h.built} Sqft - Rs.{inr(h.total)} - {h.quoteNo}</span><button onClick={()=>deleteOneHistory(h.quoteNo)} className="bg-red-500 px-2 py-1 rounded-full">{t.deleteBtn}</button></div>)}
+          </div>
+        </div>
+      )}
+
     </div>
   </div>
   );
-}py-2 rounded break-words">X {clearLabel}</button>
+}
+// ===== PAGE 2 END - FINAL =====Ref.current) onChange(canvasRef.current.toDataURL()); };
+  const clear = () => { onChange(""); const c = canvasRef.current; if (c) c.getContext("2d").clearRect(0, 0, c.width, c.height); };
+  return (
+    <div className="bg-white text-black rounded-xl p-3 border min-w-0 flex flex-col relative z-10">
+      <p className="font-bold text-center text-sm break-words leading-tight min-h-[36px] flex items-center justify-center">{label}</p>
+      {value ? <img src={value} alt="sign" className="h-[90px] w-full object-contain bg-white border rounded my-2" /> : <canvas ref={canvasRef} width={260} height={90} onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={endDraw} className="w-full h-[90px] bg-[#fffbe6] border border-dashed rounded my-2 touch-none" />}
+      <p className="text-[11px] text-center text-gray-500 break-words min-h-[28px]">{hint}</p>
+      <button onClick={clear} className="w-full mt-2 bg-red-100 text-red-600 text-xs py-2 rounded break-words">X {clearLabel}</button>
     </div>
   );
 }
