@@ -8,13 +8,19 @@ import { jsPDF } from "jspdf";
 
 const COMPANY = { name: "ABuildWise Construction" };
 
-export const LOCATION_LABOUR_RATES: Record<string, { mistri: number; beldar: number; excavation: number; pcc: number; rcc: number; steel: number; centering: number; brickwork: number; plaster: number; flooring: number; tiles: number; painting: number; electrical: number; waterproofing: number }> = {
-  "omerga": { mistri: 700, beldar: 450, excavation: 12, pcc: 35, rcc: 55, steel: 7, centering: 22, brickwork: 18, plaster: 16, flooring: 14, tiles: 18, painting: 10, electrical: 350, waterproofing: 22 },
-  "latur": { mistri: 750, beldar: 500, excavation: 14, pcc: 38, rcc: 60, steel: 8, centering: 24, brickwork: 20, plaster: 18, flooring: 15, tiles: 20, painting: 11, electrical: 400, waterproofing: 25 },
-  "nagpur": { mistri: 850, beldar: 550, excavation: 16, pcc: 42, rcc: 68, steel: 9, centering: 28, brickwork: 23, plaster: 21, flooring: 18, tiles: 24, painting: 13, electrical: 500, waterproofing: 30 },
-  "solapur": { mistri: 720, beldar: 470, excavation: 13, pcc: 36, rcc: 58, steel: 7.5, centering: 23, brickwork: 19, plaster: 17, flooring: 15, tiles: 19, painting: 11, electrical: 380, waterproofing: 24 },
+// NEW - Har Item Ka Market Rate - Omerga / Nagpur Sab Ke Liye Same Base - Tu Edit Kar Sakta Hai
+export const MARKET_RATES: Record<string, number> = {
+  cement: 359, steel: 68, bricks: 71, sand: 45, aggregate: 38, electrical: 85, plumbing: 90, tiles: 110, marble: 350, paint: 220, waterproofing: 45, doors: 25000, windows: 8500, railing: 450, pop: 55, sanitary: 15500, excavation: 12, pcc: 35, rcc: 55, centering: 22, brickwork: 18, plaster: 16, flooring: 14, painting: 10, mistri: 900, beldar: 600
 };
 
+export const LOCATION_LABOUR_RATES: Record<string, { mistri: number; beldar: number; excavation: number; pcc: number; rcc: number; steel: number; centering: number; brickwork: number; plaster: number; flooring: number; tiles: number; painting: number; electrical: number; waterproofing: number }> = {
+  "omerga": { mistri: 900, beldar: 600, excavation: 12, pcc: 35, rcc: 55, steel: 7, centering: 22, brickwork: 18, plaster: 16, flooring: 14, tiles: 18, painting: 10, electrical: 350, waterproofing: 22 },
+  "latur": { mistri: 900, beldar: 600, excavation: 14, pcc: 38, rcc: 60, steel: 8, centering: 24, brickwork: 20, plaster: 18, flooring: 15, tiles: 20, painting: 11, electrical: 400, waterproofing: 25 },
+  "nagpur": { mistri: 900, beldar: 600, excavation: 16, pcc: 42, rcc: 68, steel: 9, centering: 28, brickwork: 23, plaster: 21, flooring: 18, tiles: 24, painting: 13, electrical: 500, waterproofing: 30 },
+  "solapur": { mistri: 900, beldar: 600, excavation: 13, pcc: 36, rcc: 58, steel: 7.5, centering: 23, brickwork: 19, plaster: 17, flooring: 15, tiles: 19, painting: 11, electrical: 380, waterproofing: 24 },
+};
+
+// UPDATED - Without Material - Excavation Se Lekar Flooring Tak Sab Included
 export const WITHOUT_MATERIAL_INCLUDED_9 = ["Excavation", "PCC & Foundation", "RCC Work", "Steel Cutting & Binding", "Centering & Shuttering", "Brickwork", "Internal & External Plaster", "Flooring", "Curing - Included, Extra charge nahi"];
 export const WITHOUT_MATERIAL_SEPARATE_4 = ["Tiles Fitting - Flooring se alag", "Painting", "Electrical", "Waterproofing - Bathroom + Terrace"];
 
@@ -266,26 +272,32 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
   const L = (en: string, hi: string) => lang === "hi" ? hi : en;
   if (contract === "item") {
     return [
-      mk("item-brick", "Brickwork - Labour", Math.round(built * 0.35), 180, "itemwork", false, "Cft", 0.35, "0.35 Cft / Sqft - Brickwork"),
-      mk("item-plaster", "Plaster Inner + Outer - Labour", Math.round(built * 3), 28, "itemwork", false, "Sqft", 3, "3 x Built-up - Inner + Outer"),
-      mk("item-floor", "Flooring - Labour - Tiles Alag", Math.round(built * 0.85), 32, "itemwork", false, "Sqft", 0.85, "85% of Built-up - Flooring Only, Tiles Separate"),
-      mk("item-tiles", "Tiles Fitting - Separate - Labour", Math.round(built * 0.85), 18, "itemwork", false, "Sqft", 0.85, "Tiles Fitting Separate"),
-      mk("item-paint", "Painting - Separate - Labour", Math.round(built * 3), 10, "itemwork", false, "Sqft", 3, "Painting Separate"),
-      mk("item-electrical", "Electrical - Separate - Labour", Math.round(built * 0.20), 350, "itemwork", false, "Point", 0.20, "Electrical Separate"),
-      mk("item-waterproof", "Waterproofing - Separate - Labour", Math.round(built * 0.50), 22, "itemwork", false, "Sqft", 0.50, "Waterproofing Separate - Bathroom + Terrace"),
-      mk("item-slab", "Centering + Slab - Labour", Math.round(built * 0.90), 55, "itemwork", false, "Sqft", 0.90, "90% of Built-up"),
-      mk("item-steel", "Steel Binding - Labour", Math.round(built * 2.70), 7, "itemwork", false, "Kg", 2.70, "2.70 Kg / Sqft"),
+      mk("item-brick", "Brickwork - Labour", Math.round(built * 0.35), 180, "itemwork", false, "Cft", 0.35, "0.35 Cft / Sqft - Brickwork - Market Rate Rs.18"),
+      mk("item-plaster", "Plaster Inner + Outer - Labour", Math.round(built * 3), 28, "itemwork", false, "Sqft", 3, "3 x Built-up - Inner + Outer - Market Rate Rs.16"),
+      mk("item-floor", "Flooring - Labour - Tiles Alag", Math.round(built * 0.85), 32, "itemwork", false, "Sqft", 0.85, "85% of Built-up - Flooring Only, Tiles Separate - Market Rate Rs.14"),
+      mk("item-tiles", "Tiles Fitting - Separate - Labour", Math.round(built * 0.85), 18, "itemwork", false, "Sqft", 0.85, "Tiles Fitting Separate - Market Rate Rs.18"),
+      mk("item-paint", "Painting - Separate - Labour", Math.round(built * 3), 10, "itemwork", false, "Sqft", 3, "Painting Separate - Market Rate Rs.10"),
+      mk("item-electrical", "Electrical - Separate - Labour", Math.round(built * 0.20), 350, "itemwork", false, "Point", 0.20, "Electrical Separate - Market Rate Rs.350"),
+      mk("item-waterproof", "Waterproofing - Separate - Labour", Math.round(built * 0.50), 22, "itemwork", false, "Sqft", 0.50, "Waterproofing Separate - Bathroom + Terrace - Market Rate Rs.22"),
+      mk("item-slab", "Centering + Slab - Labour", Math.round(built * 0.90), 55, "itemwork", false, "Sqft", 0.90, "90% of Built-up - Market Rate Rs.55"),
+      mk("item-steel", "Steel Binding - Labour", Math.round(built * 2.70), 7, "itemwork", false, "Kg", 2.70, "2.70 Kg / Sqft - Market Rate Rs.7"),
       mk("item-curing", "Curing - Labour", 21, 800 * fCity, "curing", false, "Days", 0, L("21 Days - Curing - Included in Labour, not extra", "21 Din - Curing - Labour me shamil hai, alag se nahi")),
     ];
   }
   if (contract === "labour") {
     return [
-      mk("mistri", "Mistri", labourDaysFull, 750 * fCity, "mistri", false, "Days", 0.10, L("Labour Days - Mason", "Labour Days - Mistri")),
-      mk("beldar", "Beldar", labourDaysFull, 500 * fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper", "Labour Days - Beldar")),
+      mk("mistri", "Mistri - Rs.900/Day - Market Rate", labourDaysFull, 900 * fCity, "mistri", false, "Days", 0.10, L("Labour Days - Mason - Market Rate 900", "Labour Days - Mistri - Market Rate 900")),
+      mk("beldar", "Beldar - Rs.600/Day - Market Rate", labourDaysFull, 600 * fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper - Market Rate 600", "Labour Days - Beldar - Market Rate 600")),
       mk("curing", "Curing", curingDays, 800 * fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Included in Labour", "14 + 7 / Floor - Curing Labour me shamil")),
       mk("contingency", "Contingency - Client Supervision", 0, 0, "contingency", false, "Sqft", 0, L("Labour Only - Supervision will be done by Client - 0 Charge", "Labour Only - Supervision Client Karega - 0 Charge")),
-      mk("wm-excavation", "Without Material - Excavation - Included", Math.round(built * 0.20), 12, "itemwork", false, "Cft", 0.20, "Included in Without Material"),
-      mk("wm-brick", "Without Material - Brickwork - Included", Math.round(built * 0.35), 18, "itemwork", false, "Cft", 0.35, "Included in Without Material"),
+      mk("wm-excavation", "Without Material - Excavation - Included - Market Rate Rs.12", Math.round(built * 0.20), 12, "itemwork", false, "Cft", 0.20, "Included in Without Material - Excavation Se Shuru"),
+      mk("wm-pcc", "Without Material - PCC & Foundation - Included - Market Rate Rs.35", Math.round(built * 0.30), 35, "itemwork", false, "Sqft", 0.30, "Included in Without Material - Foundation"),
+      mk("wm-rcc", "Without Material - RCC Work - Included - Market Rate Rs.55", Math.round(built * 0.90), 55, "itemwork", false, "Sqft", 0.90, "Included in Without Material - RCC"),
+      mk("wm-steel", "Without Material - Steel Cutting & Binding - Included - Market Rate Rs.7", Math.round(built * 2.70), 7, "itemwork", false, "Kg", 2.70, "Included in Without Material - Steel"),
+      mk("wm-centering", "Without Material - Centering & Shuttering - Included - Market Rate Rs.22", Math.round(built * 0.90), 22, "itemwork", false, "Sqft", 0.90, "Included in Without Material - Centering"),
+      mk("wm-brick", "Without Material - Brickwork - Included - Market Rate Rs.18", Math.round(built * 0.35), 18, "itemwork", false, "Cft", 0.35, "Included in Without Material - Brickwork"),
+      mk("wm-plaster", "Without Material - Plaster Inner + Outer - Included - Market Rate Rs.16", Math.round(built * 3), 16, "itemwork", false, "Sqft", 3, "Included in Without Material - Plaster"),
+      mk("wm-flooring", "Without Material - Flooring - Included - Market Rate Rs.14 - Flooring Tak", Math.round(built * 0.85), 14, "itemwork", false, "Sqft", 0.85, "Included in Without Material - Flooring Tak - Excavation Se Flooring Tak Complete"),
     ];
   }
   if (contract === "centering") {
@@ -294,48 +306,49 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
     const steelDays = Math.round(labourDaysFull * 20 / 147);
     const flooringDays = labourDaysFull - brickDays - plasterDays - steelDays - centeringDays;
     return [
-      mk("ply", "Ply - Centering Rental", Math.round(built * 0.90), 18 * fCity, "ply", false, "Sqft", 0.90, "90% of Built-up - Rental, Not Purchase"),
-      mk("batta", "Batta - Sagwan Rental", Math.round(built * 0.60), 12 * fCity, "batta", false, "Rft", 0.60, "0.60 Rft / Sqft - Rental"),
-      mk("jack", "Jack Prop Rental", Math.round(built * 0.08), 25 * fCity, "jack", false, "Nos", 0.08, "0.08 Nos / Sqft - Rental"),
-      mk("mistri-brick", "Brickwork - Mistri", brickDays, 750 * fCity, "mistri", false, "Days", 0, L("Brickwork - Mason", "Brickwork - Mistri")),
-      mk("beldar-brick", "Brickwork - Beldar", brickDays, 500 * fCity, "beldar", false, "Days", 0, L("Brickwork - Helper", "Brickwork - Beldar")),
-      mk("mistri-plaster", "Plaster - Mistri", plasterDays, 750 * fCity, "mistri", false, "Days", 0, L("Plaster - Mason", "Plaster - Mistri")),
-      mk("beldar-plaster", "Plaster - Beldar", plasterDays, 500 * fCity, "beldar", false, "Days", 0, L("Plaster - Helper", "Plaster - Beldar")),
-      mk("mistri-steel", "Steel Binding - Mistri", steelDays, 750 * fCity, "mistri", false, "Days", 0, L("Steel Binding - Mason", "Steel Binding - Mistri")),
-      mk("beldar-steel", "Steel Binding - Beldar", steelDays, 500 * fCity, "beldar", false, "Days", 0, L("Steel Binding - Helper", "Steel Binding - Beldar")),
-      mk("mistri", "Centering / Shuttering - Mistri", centeringDays, 750 * fCity, "mistri", false, "Days", 0, L("Centering Days - Mason", "Centering Days - Mistri")),
-      mk("beldar", "Centering / Shuttering - Beldar", centeringDays, 500 * fCity, "beldar", false, "Days", 0, L("Centering Days - Helper", "Centering Days - Beldar")),
-      mk("mistri-floor", "Flooring + Misc - Mistri", flooringDays, 750 * fCity, "mistri", false, "Days", 0, L("Flooring + Misc - Mason", "Flooring + Misc - Mistri")),
-      mk("beldar-floor", "Flooring + Misc - Beldar", flooringDays, 500 * fCity, "beldar", false, "Days", 0, L("Flooring + Misc - Helper", "Flooring + Misc - Beldar")),
+      mk("ply", "Ply - Centering Rental", Math.round(built * 0.90), 18 * fCity, "ply", false, "Sqft", 0.90, "90% of Built-up - Rental, Not Purchase - Market Rate Rs.18"),
+      mk("batta", "Batta - Sagwan Rental", Math.round(built * 0.60), 12 * fCity, "batta", false, "Rft", 0.60, "0.60 Rft / Sqft - Rental - Market Rate Rs.12"),
+      mk("jack", "Jack Prop Rental", Math.round(built * 0.08), 25 * fCity, "jack", false, "Nos", 0.08, "0.08 Nos / Sqft - Rental - Market Rate Rs.25"),
+      mk("mistri-brick", "Brickwork - Mistri - Rs.900", brickDays, 900 * fCity, "mistri", false, "Days", 0, L("Brickwork - Mason - Market Rate 900", "Brickwork - Mistri - Market Rate 900")),
+      mk("beldar-brick", "Brickwork - Beldar - Rs.600", brickDays, 600 * fCity, "beldar", false, "Days", 0, L("Brickwork - Helper - Market Rate 600", "Brickwork - Beldar - Market Rate 600")),
+      mk("mistri-plaster", "Plaster - Mistri - Rs.900", plasterDays, 900 * fCity, "mistri", false, "Days", 0, L("Plaster - Mason - Market Rate 900", "Plaster - Mistri - Market Rate 900")),
+      mk("beldar-plaster", "Plaster - Beldar - Rs.600", plasterDays, 600 * fCity, "beldar", false, "Days", 0, L("Plaster - Helper - Market Rate 600", "Plaster - Beldar - Market Rate 600")),
+      mk("mistri-steel", "Steel Binding - Mistri - Rs.900", steelDays, 900 * fCity, "mistri", false, "Days", 0, L("Steel Binding - Mason - Market Rate 900", "Steel Binding - Mistri - Market Rate 900")),
+      mk("beldar-steel", "Steel Binding - Beldar - Rs.600", steelDays, 600 * fCity, "beldar", false, "Days", 0, L("Steel Binding - Helper - Market Rate 600", "Steel Binding - Beldar - Market Rate 600")),
+      mk("mistri", "Centering / Shuttering - Mistri - Rs.900", centeringDays, 900 * fCity, "mistri", false, "Days", 0, L("Centering Days - Mason - Market Rate 900", "Centering Days - Mistri - Market Rate 900")),
+      mk("beldar", "Centering / Shuttering - Beldar - Rs.600", centeringDays, 600 * fCity, "beldar", false, "Days", 0, L("Centering Days - Helper - Market Rate 600", "Centering Days - Beldar - Market Rate 600")),
+      mk("mistri-floor", "Flooring + Misc - Mistri - Rs.900", flooringDays, 900 * fCity, "mistri", false, "Days", 0, L("Flooring + Misc - Mason - Market Rate 900", "Flooring + Misc - Mistri - Market Rate 900")),
+      mk("beldar-floor", "Flooring + Misc - Beldar - Rs.600", flooringDays, 600 * fCity, "beldar", false, "Days", 0, L("Flooring + Misc - Helper - Market Rate 600", "Flooring + Misc - Beldar - Market Rate 600")),
       mk("curing", "Curing", curingDays, 800 * fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Labour", "14 + 7 / Floor - Curing Labour")),
       mk("contingency", "Contingency + Supervision", built, 25 * fCity, "contingency", false, "Sqft", 1, "100% of Built-up - Supervision - LOCKED Rate"),
     ];
   }
   const all: Mat[] = [
-    mk("cement", "Cement", Math.round(built * 0.20), 359 * f, "cement", true, "Bags", 0.20, "0.20 Bags / Sqft"),
-    mk("steel", "Steel", Math.round(built * 2.70), 68 * f, "steel", true, "Kg", 2.70, "2.70 Kg / Sqft"),
-    mk("bricks", "Bricks - AAC", Math.round(built * 5), 71 * f, "bricks", true, "Nos", 5, "5 Nos / Sqft"),
-    mk("sand", "M-Sand", Math.round(built * 0.55), 45 * f, "sand", true, "Cft", 0.55, "0.55 Cft / Sqft"),
-    mk("aggregate", "Aggregate 20mm", Math.round(built * 0.48), 38 * f, "aggregate", true, "Cft", 0.48, "0.48 Cft / Sqft"),
-    mk("electrical", "Electrical", Math.round(built * 0.80), 85 * f, "electrical", true, "Sqft", 0.80, "80% of Built-up"),
-    mk("plumbing", "Plumbing", Math.round(built * 0.80), 90 * f, "plumbing", true, "Sqft", 0.80, "80% of Built-up"),
-    ...(isPremium ? [mk("marble", "Italian Marble", Math.round(built * 0.85), 350 * f, "marble", true, "Sqft", 0.85, "85% of Built-up - Marble Only")] : [mk("tiles", "Tiles", Math.round(built * 0.85), 110 * f, "tiles", true, "Sqft", 0.85, "85% of Built-up - Tiles Only")]),
-    mk("paint", "Paint", Math.round(built * 0.35), 220 * (pkgRate / 2000), "paint", true, "Ltr", 0.35, "Paint Area = 3x Floor Area"),
-    mk("waterproofing", "Waterproofing", Math.round(built * 0.50), 45 * fCity, "waterproofing", true, "Sqft", 0.50, "50% of Built-up - Bathroom + Terrace"),
+    mk("cement", "Cement", Math.round(built * 0.20), 359 * f, "cement", true, "Bags", 0.20, "0.20 Bags / Sqft - Market Rate Rs.359"),
+    mk("steel", "Steel", Math.round(built * 2.70), 68 * f, "steel", true, "Kg", 2.70, "2.70 Kg / Sqft - Market Rate Rs.68"),
+    mk("bricks", "Bricks - AAC", Math.round(built * 5), 71 * f, "bricks", true, "Nos", 5, "5 Nos / Sqft - Market Rate Rs.71"),
+    mk("sand", "M-Sand", Math.round(built * 0.55), 45 * f, "sand", true, "Cft", 0.55, "0.55 Cft / Sqft - Market Rate Rs.45"),
+    mk("aggregate", "Aggregate 20mm", Math.round(built * 0.48), 38 * f, "aggregate", true, "Cft", 0.48, "0.48 Cft / Sqft - Market Rate Rs.38"),
+    mk("electrical", "Electrical", Math.round(built * 0.80), 85 * f, "electrical", true, "Sqft", 0.80, "80% of Built-up - Market Rate Rs.85"),
+    mk("plumbing", "Plumbing", Math.round(built * 0.80), 90 * f, "plumbing", true, "Sqft", 0.80, "80% of Built-up - Market Rate Rs.90"),
+    ...(isPremium ? [mk("marble", "Italian Marble", Math.round(built * 0.85), 350 * f, "marble", true, "Sqft", 0.85, "85% of Built-up - Marble Only - Market Rate Rs.350")] : [mk("tiles", "Tiles", Math.round(built * 0.85), 110 * f, "tiles", true, "Sqft", 0.85, "85% of Built-up - Tiles Only - Market Rate Rs.110")]),
+    mk("paint", "Paint", Math.round(built * 0.35), 220 * (pkgRate / 2000), "paint", true, "Ltr", 0.35, "Paint Area = 3x Floor Area - Market Rate Rs.220"),
+    mk("waterproofing", "Waterproofing", Math.round(built * 0.50), 45 * fCity, "waterproofing", true, "Sqft", 0.50, "50% of Built-up - Bathroom + Terrace - Market Rate Rs.45"),
     mk("doors", "Doors - Teak Wood", doorsQty, 25000 * (pkgRate / 2000) * fCity, "doors", true, "Nos", 0, "Fixed Nos - BHK - Teak Wood - Market Rate"),
-    mk("windows", "Windows - With Glass", bhk === 1 ? 6 : bhk === 2 ? 8 : 10, 8500 * (pkgRate / 2000) * fCity, "windows", true, "Nos", 0, "Fixed Nos - BHK - Glass Included"),
-    mk("railing", "Railing SS304", Math.round(built * 0.12), 450 * fCity, "railing", true, "Rft", 0.12, "0.12 Rft / Sqft - Balcony + Stair Only"),
-    mk("pop", "POP / Ceiling", Math.round(built * 0.75), 55 * fCity, "pop", true, "Sqft", 0.75, "75% of Built-up"),
+    mk("windows", "Windows - With Glass", bhk === 1 ? 6 : bhk === 2 ? 8 : 10, 8500 * (pkgRate / 2000) * fCity, "windows", true, "Nos", 0, "Fixed Nos - BHK - Glass Included - Market Rate Rs.8500"),
+    mk("railing", "Railing SS304", Math.round(built * 0.12), 450 * fCity, "railing", true, "Rft", 0.12, "0.12 Rft / Sqft - Balcony + Stair Only - Market Rate Rs.450"),
+    mk("pop", "POP / Ceiling", Math.round(built * 0.75), 55 * fCity, "pop", true, "Sqft", 0.75, "75% of Built-up - Market Rate Rs.55"),
     mk("sanitary", "Sanitary - Cera Set", bhk, 15500 * (pkgRate / 2000) * fCity, "sanitary", true, "Set", 0, "1 Set / Bathroom - Cera - Market Rate"),
-    mk("mistri", "Mistri", labourDaysFull, 750 * fCity, "mistri", false, "Days", 0.10, L("Labour Days - Mason", "Labour Days - Mistri")),
-    mk("beldar", "Beldar", labourDaysFull, 500 * fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper", "Labour Days - Beldar")),
+    mk("mistri", "Mistri - Rs.900/Day", labourDaysFull, 900 * fCity, "mistri", false, "Days", 0.10, L("Labour Days - Mason - Market Rate 900", "Labour Days - Mistri - Market Rate 900")),
+    mk("beldar", "Beldar - Rs.600/Day", labourDaysFull, 600 * fCity, "beldar", false, "Days", 0.10, L("Labour Days - Helper - Market Rate 600", "Labour Days - Beldar - Market Rate 600")),
     mk("curing", "Curing", curingDays, 800 * fCity, "curing", false, "Days", 0, L("14 + 7 / Floor - Curing Labour", "14 + 7 / Floor - Curing Labour")),
     mk("contingency", "Contingency + Supervision", built, 35 * fCity, "contingency", false, "Sqft", 1, "100% of Built-up - Supervision - 6 Months"),
     mk("lift", "Lift", storeysNum > 1 ? 1 : 0, 850000 * fCity, "lift", false, "Nos", 0, "1 No if G+1+"),
   ];
   return all.filter(m => !(m.id === "lift" && m.qty === 0));
 };
-// ===== PAGE 2 START - FINAL CLEAN - NO ERROR =====
+
+function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {// ===== PAGE 2 START - FINAL CLEAN - NO ERROR =====
 export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
@@ -386,8 +399,8 @@ export default function Page(){
   const [usdInr,setUsdInr]=useState(88.5);
   const [saveMsg,setSaveMsg]=useState("");
   const locRate = getLocationLabour(geo);
-  const [mistriRate,setMistriRate]=useState(700);
-  const [beldarRate,setBeldarRate]=useState(450);
+  const [mistriRate,setMistriRate]=useState(900);
+  const [beldarRate,setBeldarRate]=useState(600);
   const [marketCement,setMarketCement]=useState(0);
   const [marketSteel,setMarketSteel]=useState(0);
   const [clientQuoteMap,setClientQuoteMap]=useState<Record<string,string>>({});
@@ -537,6 +550,7 @@ export default function Page(){
       writeWrapped(`Without Material - Included: ${WITHOUT_MATERIAL_INCLUDED_9.join(", ")}`, 9, false, 0.5);
       writeWrapped(`Without Material - Separate: ${WITHOUT_MATERIAL_SEPARATE_4.join(", ")}`, 9, false, 0.5);
       writeWrapped(`Location Rate: ${geo} - Mistri Rs.${locRate.mistri}/Day, Beldar Rs.${locRate.beldar}/Day`, 9, false, 0.5);
+      writeWrapped(`Without Material - Excavation Se Flooring Tak Sab Included - Har Item Ka Market Rate BOQ Me Hai`, 9, false, 0.5);
     }
     if(contract==="full") writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | 1 Year Warranty | Price Lock 30 Days`, 9, false, 1);
     else writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | Price Lock 30 Days`, 9, false, 1);
@@ -554,7 +568,7 @@ export default function Page(){
     mats.forEach((m,i)=>{
       const pdfCompany = m.id==="steel" ? steelDisplayName(m.company) : m.company;
       const pdfCompanyLabel = shouldShowCompanies(m.cat) ? pdfCompany : "Labour - No Company";
-      const fullName = `${m.name} - ${pdfCompanyLabel}`;
+      const fullName = `${m.name} - ${pdfCompanyLabel} - Market Rate Rs.${m.rate}`;
       const nameLines = doc.splitTextToSize(fullName, 82);
       const rowH = Math.max(5.5, nameLines.length * 4 + 1.5);
       if(y + rowH > 265){ doc.addPage(); y=14; y = drawTableHeader(y); doc.setFont("helvetica","normal"); doc.setFontSize(8); }
@@ -699,7 +713,7 @@ export default function Page(){
         {advance>0 && <div className="text-[12px] break-words">Advance: Rs.{inr(advance)} | Balance: Rs.{inr(Math.max(0, finalTotal-advance))}</div>}
         {advance===0 && <div className="text-[11px] text-yellow-200 break-words">{lang==="hi" ? "Advance: 0 - Plinth par 30% milega" : "Advance: 0 - 30% will be received on Plinth"}</div>}
         <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">{advanceLabelFixed} | Grand Total Fixed: {displaySymbol}{inr(grandTotalToShow)} | Steel: {STEEL_GRADE_FIXED}</div>
-        <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Location: {geo} - Mistri Rs.{locRate.mistri} / Beldar Rs.{locRate.beldar} | Without Material: 9 Included + 4 Separate - Tiles Alag, Curing Included</div>
+        <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Location: {geo} - Mistri Rs.{locRate.mistri} / Beldar Rs.{locRate.beldar} | Without Material: 9 Included + 4 Separate - Tiles Alag, Curing Included - Excavation Se Flooring Tak - Market Rate Har Item Par</div>
       </div>
 
       {/* PHASE 1 */}
@@ -778,7 +792,7 @@ export default function Page(){
                 return (
                 <div key={m.id} className="bg-black/40 border border-white/10 rounded-xl p-2">
                   <div className="flex justify-between gap-2"><b className="text-sm">{idx+1}. {m.name}</b><b className="text-sm whitespace-nowrap">Rs.{inr(m.qty*m.rate)}</b></div>
-                  <div className="text-[11px] text-white/60">{m.qty} {m.unit} x Rs.{m.rate} | {m.displayFactor} | {companyLabelFixed(m.cat)} - {shouldShowCompanies(m.cat)?m.company:"Labour"}</div>
+                  <div className="text-[11px] text-white/60">{m.qty} {m.unit} x Rs.{m.rate} | {m.displayFactor} | {companyLabelFixed(m.cat)} - {shouldShowCompanies(m.cat)?m.company:"Labour"} | Market Rate Rs.{m.rate}</div>
                   {shouldShowCompanies(m.cat) && <div className="flex gap-1 flex-wrap mt-1">{m.companies.map((c,ci)=><button key={c} onClick={()=>changeCompany(m.id,ci)} className={`px-2 py-1 rounded-full text-[11px] ${m.company===c?"bg-[#d4af37] text-black font-bold":"bg-white/10"}`}>{c}</button>)}</div>}
                   {editMat===idx ? <div className="flex gap-1 mt-2"><input value={eQty} onChange={e=>setEQty(e.target.value.replace(/\D/g,""))} placeholder="Qty" className="flex-1 bg-black border rounded-lg px-2 py-1 text-sm" /><input value={eMatRate} onChange={e=>setEMatRate(e.target.value.replace(/\D/g,""))} placeholder="Rate" className="flex-1 bg-black border rounded-lg px-2 py-1 text-sm" /><button onClick={()=>saveMat(idx)} className="bg-green-500 px-2 rounded-lg text-sm font-bold">Save</button><button onClick={()=>setEditMat(null)} className="bg-white/10 px-2 rounded-lg text-sm">X</button></div> : <button onClick={()=>{setEditMat(idx); setEQty(String(m.qty)); setEMatRate(String(m.rate));}} className="text-[11px] text-[#d4af37] mt-1">Edit Qty / Rate</button>}
                 </div>
@@ -816,7 +830,6 @@ export default function Page(){
   );
 }
 // ===== PAGE 2 END - FINAL =====
-function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const canvasRef = useRef<any>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const getPos = (e: any, canvas: any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
