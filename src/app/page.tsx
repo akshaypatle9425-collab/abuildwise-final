@@ -347,8 +347,7 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
   ];
   return all.filter(m => !(m.id === "lift" && m.qty === 0));
 };
-
-function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {// ===== PAGE 2 START - FINAL CLEAN - NO ERROR =====
+// ===== PAGE 2 START - FINAL CLEAN - NO ERROR =====
 export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
@@ -830,6 +829,7 @@ export default function Page(){
   );
 }
 // ===== PAGE 2 END - FINAL =====
+function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const canvasRef = useRef<any>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const getPos = (e: any, canvas: any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
@@ -846,3 +846,5 @@ export default function Page(){
     </div>
   );
 }
+
+// ===== PAGE 1 END - YAHAN SE PAGE 2 SHURU HOGA - KHALI LINE CHHODNA =====
