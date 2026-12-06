@@ -335,14 +335,7 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
   ];
   return all.filter(m => !(m.id === "lift" && m.qty === 0));
 };
-
-function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
-  const canvasRef = useRef<any>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const getPos = (e: any, canvas: any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
-  const startDraw = (e: any) => { const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext("2d"); ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; const p = getPos(e, canvas); ctx.beginPath(); ctx.moveTo(p.x, p.y); setIsDrawing(true); };
-  const draw = (e: any) => { if (!isDrawing) return; e.preventDefault(); const canvas = canvasRef.current; const ctx = canvas.getContext("2d"); const p = getPos(e, canvas); ctx.lineTo(p.x, p.y); ctx.stroke(); };
-  const endDraw = () => { if (!isDrawing) return; setIsDrawing(false); if (canvas// ===== PAGE 2 START - FINAL CLEAN - NO ERROR =====
+// ===== PAGE 2 START - FINAL CLEAN - NO ERROR =====
 export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
@@ -822,7 +815,14 @@ export default function Page(){
   </div>
   );
 }
-// ===== PAGE 2 END - FINAL =====Ref.current) onChange(canvasRef.current.toDataURL()); };
+// ===== PAGE 2 END - FINAL =====
+function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
+  const canvasRef = useRef<any>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const getPos = (e: any, canvas: any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
+  const startDraw = (e: any) => { const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext("2d"); ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; const p = getPos(e, canvas); ctx.beginPath(); ctx.moveTo(p.x, p.y); setIsDrawing(true); };
+  const draw = (e: any) => { if (!isDrawing) return; e.preventDefault(); const canvas = canvasRef.current; const ctx = canvas.getContext("2d"); const p = getPos(e, canvas); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  const endDraw = () => { if (!isDrawing) return; setIsDrawing(false); if (canvasRef.current) onChange(canvasRef.current.toDataURL()); };
   const clear = () => { onChange(""); const c = canvasRef.current; if (c) c.getContext("2d").clearRect(0, 0, c.width, c.height); };
   return (
     <div className="bg-white text-black rounded-xl p-3 border min-w-0 flex flex-col relative z-10">
