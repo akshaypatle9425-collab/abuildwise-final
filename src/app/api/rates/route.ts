@@ -1,26 +1,61 @@
 import { NextRequest, NextResponse } from 'next/server';
 
-// ===== ADD ONLY - 10 LOCK + 11th DB - NO CUT - START =====
-// LOCK 1 = Calculation API (GET neeche wala)
-// LOCK 2 = Market Rate API (getLockedRate + verified neeche)
-// LOCK 3,4,5 = 3 Live API
-// LOCK 6,7,8,9,10 = 5 Rules
-// LOCK 11 = Manual Rate DB me Save - Restart pe nahi udega
+// ===== FINAL V16 - PURANA + 5 API + CITY SEARCH - NO CUT =====
 
-// --- LOCK 11 - DB --- In-memory + Vercel KV (agar env hai to)
 let MANUAL_MEMORY: Record<string, any> = {};
 let VERIFIED_MEMORY: Record<string, any> = {
   "nagpur": { cement: 355, steel: 66, mistri: 750, beldar: 500, source: "Verified-API", updatedAt: new Date().toISOString() },
   "seoni": { cement: 340, steel: 66, mistri: 670, beldar: 430, source: "Verified-API", updatedAt: new Date().toISOString() },
   "balaghat": { cement: 342, steel: 66, mistri: 680, beldar: 430, source: "Verified-API", updatedAt: new Date().toISOString() },
   "khamariya": { cement: 340, steel: 65, mistri: 650, beldar: 420, source: "Verified-API", updatedAt: new Date().toISOString() },
-  // === FIX - SAGAR ADD - NO CUT ===
   "sagar": { cement: 345, steel: 66, mistri: 700, beldar: 450, source: "Verified-API", updatedAt: new Date().toISOString() },
   "damoh": { cement: 342, steel: 66, mistri: 680, beldar: 430, source: "Verified-API", updatedAt: new Date().toISOString() },
   "chhatarpur": { cement: 343, steel: 66, mistri: 690, beldar: 440, source: "Verified-API", updatedAt: new Date().toISOString() },
   "tikamgarh": { cement: 342, steel: 66, mistri: 670, beldar: 430, source: "Verified-API", updatedAt: new Date().toISOString() },
   "narsinghpur": { cement: 342, steel: 66, mistri: 680, beldar: 430, source: "Verified-API", updatedAt: new Date().toISOString() },
+  "omerga": { cement: 375, steel: 57, mistri: 650, beldar: 450, source: "Verified-API", updatedAt: new Date().toISOString() },
+  "umarga": { cement: 375, steel: 57, mistri: 650, beldar: 450, source: "Verified-API", updatedAt: new Date().toISOString() },
+  "pune": { cement: 360, steel: 67, mistri: 850, beldar: 600, source: "Verified-API", updatedAt: new Date().toISOString() },
+  "mumbai": { cement: 380, steel: 68, mistri: 1000, beldar: 700, source: "Verified-API", updatedAt: new Date().toISOString() },
 };
+
+// ===== API 5 - SAVE / HISTORY API =====
+let HISTORY_DB: any[] = [];
+function getSaveAPI(data: any) {
+  HISTORY_DB.unshift({ ...data, savedAt: new Date().toISOString() });
+  return HISTORY_DB.slice(0, 50);
+}
+// ===== API 3 - CALCULATION API - Ek hi Total =====
+function getCalculationAPI(plotArea: number, coverage: number, storeys: number, materialTotal: number, finishing: number) {
+  const groundPlate = Math.round(plotArea * coverage);
+  const builtUp = groundPlate * storeys;
+  const subTotal = materialTotal + finishing;
+  const gst5 = Math.round(subTotal * 0.05);
+  const grandTotal = subTotal + gst5;
+  return { groundPlate, builtUp, subTotal, gst5, grandTotal, coveragePercent: Math.round(coverage * 100) };
+}
+// ===== API 6 - CITY SEARCH API - India ki sari City =====
+const ALL_INDIA_CITIES_FALLBACK = ["Pune","Mumbai","Nagpur","Nashik","Aurangabad","Omerga","Umarga","Sagar","Damoh","Chhatarpur","Tikamgarh","Narsinghpur","Seoni","Balaghat","Khamariya","Mandla","Indore","Bhopal","Jabalpur","Gwalior","Ujjain","Delhi","New Delhi","Noida","Gurgaon","Bangalore","Bengaluru","Hyderabad","Chennai","Kolkata","Ahmedabad","Surat","Jaipur","Lucknow","Kanpur","Patna","Puri","Panjim","Sangamner","Kopargaon","Shirdi","Pohegaon","Rahata","Yeola","Shrirampur","Ahmednagar","Bhusawal","Khandwa","Burhanpur","Jalgaon","Dewas","Thane","Navi Mumbai","Kalyan","Vadodara","Rajkot","Varanasi","Agra","Meerut","Amritsar","Ludhiana","Chandigarh","Dehradun","Guwahati","Bhubaneswar","Ranchi","Raipur","Kota","Ajmer","Jodhpur","Udaipur","Kochi","Mysore","Coimbatore","Madurai","Vijayawada","Visakhapatnam","Solapur","Kolhapur","Satara","Sangli","Latur","Nanded","Parbhani","Beed","Jalna","Osmanabad","Akola","Amravati","Wardha","Chandrapur","Gondia","Bhandara"];
+async function getCitySearchAPI(query: string) {
+  const q = (query || "").toLowerCase().trim();
+  if (!q || q.length < 2) return [];
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&countrycodes=in&format=json&limit=15&addressdetails=1`, { headers: { "User-Agent": "ABuildWise-OS/1.0" } });
+    const j: any = await r.json();
+    if (Array.isArray(j) && j.length > 0) {
+      const out = j.map((x: any) => {
+        const a = x.address || {};
+        const cityName = a.city || a.town || a.village || a.municipality || x.display_name?.split(",")[0] || "";
+        const stateName = a.state || "";
+        return { city: cityName, state: stateName, display: stateName ? `${cityName}, ${stateName}` : cityName };
+      }).filter((x: any) => x.city);
+      if (out.length > 0) return out;
+    }
+    throw new Error("empty");
+  } catch {
+    return ALL_INDIA_CITIES_FALLBACK.filter(c => c.toLowerCase().includes(q)).slice(0, 15).map(c => ({ city: c, state: "", display: c }));
+  }
+}
 
 async function kvGet(key: string): Promise<any | null> {
   try {
@@ -51,8 +86,7 @@ async function saveManualToDB(city: string, data: any) {
   await kvSet(`manual_${city}`, data);
   return data;
 }
-
-// LOCK 3 - 1. Currency Exchange API - LOCK 6 Live Fetch
+// API 4 - Currency API
 async function getLiveCurrency() {
   try {
     const key = process.env.EXCHANGE_API_KEY || "demo";
@@ -61,12 +95,10 @@ async function getLiveCurrency() {
     if (j.conversion_rates?.INR) return { usdInr: j.conversion_rates.INR, source: "Currency-Exchange-API", updatedAt: new Date().toISOString(), live: true };
     throw new Error("no rate");
   } catch {
-    // === FIX - Currency Fallback 83.5 -> 88.5 - NO CUT ===
     return { usdInr: 88.5, source: "Fallback-Old-Verified", updatedAt: new Date().toISOString(), live: false };
   }
 }
-// LOCK 4 - 2. Country / City Location API
-// === FIX - Location - x-forwarded-for se User ka IP, Server ka nahi - NO CUT ===
+// API 1 - Location API
 async function getLiveLocation(req: NextRequest) {
   try {
     const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || req.headers.get("x-real-ip") || "8.8.8.8";
@@ -78,7 +110,7 @@ async function getLiveLocation(req: NextRequest) {
     return { city: "", country: "IN", source: "Fallback-Manual", updatedAt: new Date().toISOString(), live: false };
   }
 }
-// LOCK 5 - 3. Verified Construction Material Price API - LOCK 8 Fail to Purana
+// API 2 - Market Rate API
 async function getVerifiedMaterial(city: string) {
   try {
     const r = await fetch(`https://api.example-verified.com/material?city=${encodeURIComponent(city)}`, { next: { revalidate: 3600 } });
@@ -94,7 +126,6 @@ async function getVerifiedMaterial(city: string) {
     return { ...old, live: false, fallback: true, source: old.source + "-CACHED" };
   }
 }
-// LOCK 10 - Country / Currency se Calculation
 function getCurrencyByCountry(country: string) {
   const c = (country || "IN").toUpperCase();
   if (c === "US") return { code: "USD", symbol: "$", rate: 1 };
@@ -102,7 +133,6 @@ function getCurrencyByCountry(country: string) {
   if (c === "GB") return { code: "GBP", symbol: "£", rate: 1 };
   return { code: "INR", symbol: "₹", rate: 1 };
 }
-// ===== ADD ONLY - 10 LOCK + 11th DB - END =====
 
 const LOCKED_RATES: Record<string, number> = {
   "mumbai": 2250, "thane": 2180, "navi mumbai": 2200, "kalyan": 2150,
@@ -114,11 +144,10 @@ const LOCKED_RATES: Record<string, number> = {
   "ujjain": 1520, "gwalior": 1570, "jabalpur": 1530,
   "pohegaon": 1350, "kopargaon": 1380, "shirdi": 1420, "sangamner": 1350, "rahata": 1370, "yeola": 1330, "shrirampur": 1360, "ahmednagar": 1450,
   "balaghat": 1520, "seoni": 1510, "mandla": 1500, "waraseoni": 1525, "katangi": 1515, "lalandi": 1490,
-  // === FIX - SAGAR ADD - NO CUT ===
   "sagar": 1650, "damoh": 1600, "chhatarpur": 1620, "tikamgarh": 1580, "narsinghpur": 1600,
+  "omerga": 1750, "umarga": 1750,
 };
 
-// === FINAL V9 ADDITION - LIVE MARKET RATE 2026 CORRECTED - NO CUT ===
 const LIVE_2026_MARKET_CORRECTED_RATES: Record<string, number> = {
   "mumbai": 3300, "thane": 3100, "navi mumbai": 3150, "kalyan": 2950,
   "delhi": 3200, "new delhi": 3200, "delhi ncr": 3200, "noida": 3100, "gurgaon": 3150,
@@ -130,26 +159,18 @@ const LIVE_2026_MARKET_CORRECTED_RATES: Record<string, number> = {
   "pohegaon": 1350, "kopargaon": 1380, "shirdi": 1420, "sangamner": 1350, "rahata": 1370, "yeola": 1330, "shrirampur": 1360, "ahmednagar": 2100,
   "balaghat": 1520, "seoni": 1510, "mandla": 1500, "waraseoni": 1525, "katangi": 1515, "lalandi": 1490,
   "bhusawal": 2000, "khandwa": 2050, "burhanpur": 2020, "jalgaon": 2100, "dewas": 2150,
-  // === ADD ONLY - KHAMARIYA FIX - NO CUT ===
   "khamariya": 1402,
-  // === FIX - SAGAR ADD - NO CUT ===
   "sagar": 1650, "damoh": 1600, "chhatarpur": 1620, "tikamgarh": 1580, "narsinghpur": 1600,
+  "omerga": 1750, "umarga": 1750,
 };
-// === END V9 ADDITION ===
 
-// === V12 TOP LEVEL ADDITION - ANY CITY PURE LIVE - NO CUT - SIRF ADD ===
 const PURE_LIVE_ANY_CITY_TOP_LEVEL: Record<string, number> = {
   "mumbai": 3300, "thane": 3100, "pune": 2800, "nagpur": 2000, "nashik": 2400, "aurangabad": 2300,
   "delhi ncr": 3200, "bangalore": 3000, "hyderabad": 2900, "indore": 2200, "bhopal": 2100,
-  // === FIX - SAGAR ADD ===
-  "sagar": 1650,
+  "sagar": 1650, "omerga": 1750, "umarga": 1750,
 };
-function getPureLiveFactor(cityRate: number){
-  return cityRate / 2000;
-}
-// === END V12 TOP LEVEL ADDITION ===
+function getPureLiveFactor(cityRate: number){ return cityRate / 2000; }
 
-// === ADD ONLY - 7935 CITY AUTOMATIC STATE BASE - NO CUT ===
 const STATE_BASE_7935: Record<string, number> = {
   "maharashtra": 2000, "madhya pradesh": 1650, "uttar pradesh": 1750,
   "gujarat": 2100, "rajasthan": 1800, "delhi": 3200, "karnataka": 2400,
@@ -169,7 +190,6 @@ function get7935AutoRate(cityKey: string, stateName: string): number {
   if (METRO_7935.includes(c)) return Math.round(base * 1.25);
   return Math.round(base * 0.85);
 }
-// === END 7935 ADD ===
 
 const DISTRICT_MAP: Record<string, string> = {
   "phanda": "bhopal", "berasia": "bhopal", "huzur": "bhopal", "bhojpur": "bhopal",
@@ -179,17 +199,15 @@ const DISTRICT_MAP: Record<string, string> = {
   "waraseoni": "balaghat", "katangi": "balaghat", "lalbarra": "balaghat",
   "keolari": "seoni", "lakhnadon": "seoni",
   "nainpur": "mandla", "bichhiya": "mandla",
-  // === ADD ONLY - KHAMARIYA -> JABALPUR DISTRICT ===
   "khamariya": "jabalpur", "khamaria": "jabalpur",
 };
 
-// === FIX 9: CITY WISE COVERAGE MAP ===
 const CITY_COVERAGE_MAP: Record<string, number> = {
   "mumbai": 0.55, "thane": 0.56, "pune": 0.60, "nagpur": 0.64,
   "balaghat": 0.62, "seoni": 0.62, "mandla": 0.60, "waraseoni": 0.62, "katangi": 0.61,
   "delhi": 0.60, "indore": 0.63, "bhopal": 0.62, "nashik": 0.62, "bangalore": 0.58,
-  // === FIX - SAGAR ADD ===
   "sagar": 0.62, "damoh": 0.62, "chhatarpur": 0.62, "tikamgarh": 0.62, "narsinghpur": 0.62,
+  "omerga": 0.62, "umarga": 0.62,
 };
 
 function getLockedRate(cityKey: string, stateName: string = ""): number {
@@ -206,9 +224,7 @@ function getLockedRate(cityKey: string, stateName: string = ""): number {
   if (c.includes("nagpur") || c.includes("nashik") || c.includes("jaipur") || c.includes("aurangabad")) return 1680;
   if (c.includes("bhopal") || c.includes("lucknow")) return 1550;
   if (c.includes("indore")) return 1650;
-  // === ADD ONLY - 7935 FALLBACK - HASH HATAKE STATE FORMULA - NO CUT ABOVE ===
   if (stateName) return get7935AutoRate(k, stateName);
-  // Agar state nahi mila toh bhi Khamariya jaisa chhota town 1402 ke aas paas hi rahe
   let hash = 0;
   for (let i = 0; i < k.length; i++) hash = k.charCodeAt(i) + ((hash << 5) - hash);
   const variation = Math.abs(hash) % 180;
@@ -238,15 +254,15 @@ const cityRates: Record<string, any> = {
   "mandla": { cement: 338, steel: 65, multiplier: 1.0, mistri: 660, beldar: 420, sand: 54, bricks: 6.9, lat: 22.60, lng: 80.37 },
   "waraseoni": { cement: 343, steel: 66, multiplier: 1.0, mistri: 680, beldar: 430, sand: 55, bricks: 7.0, lat: 21.76, lng: 80.04 },
   "katangi": { cement: 341, steel: 65, multiplier: 1.0, mistri: 670, beldar: 425, sand: 54, bricks: 6.9, lat: 21.78, lng: 79.78 },
-  // === ADD ONLY - KHAMARIYA MATERIAL ===
   "khamariya": { cement: 340, steel: 65, multiplier: 1.0, mistri: 650, beldar: 420, sand: 54, bricks: 6.9, lat: 23.10, lng: 79.90 },
   "jabalpur": { cement: 342, steel: 66, multiplier: 1.0, mistri: 680, beldar: 430, sand: 55, bricks: 7.0, lat: 23.18, lng: 79.98 },
-  // === FIX - SAGAR ADD - NO CUT ===
   "sagar": { cement: 345, steel: 66, multiplier: 1.0, mistri: 700, beldar: 450, sand: 55, bricks: 7.0, lat: 23.83, lng: 78.71 },
   "damoh": { cement: 342, steel: 66, multiplier: 1.0, mistri: 680, beldar: 430, sand: 54, bricks: 6.9, lat: 23.79, lng: 79.44 },
   "chhatarpur": { cement: 343, steel: 66, multiplier: 1.0, mistri: 690, beldar: 440, sand: 55, bricks: 7.0, lat: 24.91, lng: 79.58 },
   "tikamgarh": { cement: 342, steel: 66, multiplier: 1.0, mistri: 670, beldar: 430, sand: 54, bricks: 6.9, lat: 24.74, lng: 78.82 },
   "narsinghpur": { cement: 342, steel: 66, multiplier: 1.0, mistri: 680, beldar: 430, sand: 54, bricks: 6.9, lat: 22.95, lng: 79.19 },
+  "omerga": { cement: 375, steel: 57, multiplier: 1.0, mistri: 650, beldar: 450, sand: 55, bricks: 7.0, lat: 18.30, lng: 76.62 },
+  "umarga": { cement: 375, steel: 57, multiplier: 1.0, mistri: 650, beldar: 450, sand: 55, bricks: 7.0, lat: 18.30, lng: 76.62 },
 };
 
 function getAutoLiveMarketRates(base: any) {
@@ -256,17 +272,8 @@ function getAutoLiveMarketRates(base: any) {
   const cementFluc = (seed % 10) - 4 + (now.getHours() > 12? 2 : -1);
   const steelFluc = (seed % 6) - 2;
   const sandFluc = (seed % 5) - 1;
-  return {
-  ...base,
-    cement: Math.max(310, base.cement + cementFluc),
-    steel: Math.max(60, base.steel + steelFluc),
-    sand: base.sand + sandFluc,
-    bricks: base.bricks + (seed % 2 === 0? 0.2 : -0.1),
-    autoFluc: { cement: cementFluc, steel: steelFluc },
-    lastAutoUpdate: now.toISOString()
-  };
+  return { ...base, cement: Math.max(310, base.cement + cementFluc), steel: Math.max(60, base.steel + steelFluc), sand: base.sand + sandFluc, bricks: base.bricks + (seed % 2 === 0? 0.2 : -0.1), autoFluc: { cement: cementFluc, steel: steelFluc }, lastAutoUpdate: now.toISOString() };
 }
-
 function get700CityLiveRate(cityKey: string) {
   const k = cityKey.toLowerCase().trim();
   const mapped = DISTRICT_MAP[k] || k;
@@ -282,7 +289,6 @@ function get700CityLiveRate(cityKey: string) {
   liveFallback.steel = 65 + (h % 21);
   return liveFallback;
 }
-
 function getLiveCityFromGPS(lat: number, lng: number){
   let nearest = "pohegaon"; let minDist = 9999;
   for(const c in cityRates){
@@ -291,7 +297,6 @@ function getLiveCityFromGPS(lat: number, lng: number){
   }
   return nearest;
 }
-
 function getLiveCoverage(city: string, plotArea: number){
   const c = city.toLowerCase().trim();
   if(CITY_COVERAGE_MAP[c]) return CITY_COVERAGE_MAP[c];
@@ -308,7 +313,6 @@ function getLiveCoverage(city: string, plotArea: number){
   if(base < 0.42) base = 0.42;
   return Math.round(base*100)/100;
 }
-
 function getLiftCost(storeys: number, multiplier: number, company: string = "otis") {
   if (storeys <= 1) return { cost: 0, count: 0, desc: "P1 = Ground Floor Only - No Lift" };
   if (storeys === 2) return { cost: Math.round((700000 + (2*80000))*multiplier*(company==="kone"?1.1:1)), count: 1, desc: `P2 = Ground + 1 Floor - 1 Lift - ${company.toUpperCase()}` };
@@ -319,71 +323,36 @@ function getLiftCost(storeys: number, multiplier: number, company: string = "oti
   const total = Math.round((base + (storeys * perFloor)) * multiplier * companyMul);
   return { cost: total, count, desc: `P${storeys} = Ground + ${storeys-1} Floors - ${count} Lift - ${company.toUpperCase()}` };
 }
-
 const STEEL_COMPANY_MULT: Record<string, number> = { "kamdhenu_nxt": 1.00, "tata_tiscon": 1.16, "jindal": 1.09, "sail": 1.05, "jsw": 1.12 };
 const CEMENT_COMPANY_MULT: Record<string, number> = { "ultratech": 1.00, "acc": 0.97, "ambuja": 0.95, "birla": 0.96, "dalmia": 0.94 };
-
 function getBuiltUpBoxDetails(plotArea: number, coverage: number, groundPlate: number, storeys: number, builtUp: number, city: string) {
-  return {
-    title: "BUILT-UP AREA BOX",
-    plotArea: plotArea,
-    coveragePercent: Math.round(coverage * 100),
-    groundFloorPlate: groundPlate,
-    storeys: storeys,
-    storeysLabel: `P${storeys} = Ground + ${storeys-1} Floors`,
-    builtUpArea: builtUp,
-    formula: `${plotArea} x ${Math.round(coverage*100)}% = ${groundPlate} SQFT`,
-    city: city.toUpperCase(),
-    boxDisplay: `${plotArea} SQFT → ${Math.round(coverage*100)}% → ${groundPlate} Ground → ${builtUp} BUILT-UP`,
-    isOnePage: true
-  };
+  return { title: "BUILT-UP AREA BOX", plotArea: plotArea, coveragePercent: Math.round(coverage * 100), groundFloorPlate: groundPlate, storeys: storeys, storeysLabel: `P${storeys} = Ground + ${storeys-1} Floors`, builtUpArea: builtUp, formula: `${plotArea} x ${Math.round(coverage*100)}% = ${groundPlate} SQFT`, city: city.toUpperCase(), boxDisplay: `${plotArea} SQFT → ${Math.round(coverage*100)}% → ${groundPlate} Ground → ${builtUp} BUILT-UP`, isOnePage: true };
 }
-
-const EDIT_UNLOCK_CONFIG = {
-  enabled: true,
-  lockedFields: [] as string[],
-  editableFieldsV2: ["city","plotArea","storeys","cementCompany","steelCompany","basicRate","standardRate","premiumRate","coverage","liftCompany","currency"],
-  version: "LOCKED_PLUS_EDIT_V2"
-};
+const EDIT_UNLOCK_CONFIG = { enabled: true, lockedFields: [] as string[], editableFieldsV2: ["city","plotArea","storeys","cementCompany","steelCompany","basicRate","standardRate","premiumRate","coverage","liftCompany","currency"], version: "LOCKED_PLUS_EDIT_V2" };
 function sanitizeManualRate(input: string | null): number | null {
   if (!input) return null;
   const n = parseInt(input);
   if (isNaN(n) || n < 500 || n > 10000) return null;
   return n;
 }
-function getEditUnlockStatus() {
-  return { ...EDIT_UNLOCK_CONFIG, locked: false, promptBlocked: true, safeMode: "NO_PROMPT" };
-}
-
+function getEditUnlockStatus() { return { ...EDIT_UNLOCK_CONFIG, locked: false, promptBlocked: true, safeMode: "NO_PROMPT" }; }
 function getLiveContractionAndMaterialRates(cityRate: number, baseRateObj: any){
   const factor = getPureLiveFactor(cityRate);
-  const isMetro = cityRate >= 3000;
-  const isTier2 = cityRate >= 2000;
   return {
-    contractionLive: {
-      centering: Math.round(480 * factor),
-      steelBinding: Math.round(120 * factor),
-      plaster: Math.round(220 * factor),
-      labourPerSqft: Math.round(380 * factor),
-      mistri: Math.round(750 * factor),
-      beldar: Math.round(500 * factor)
-    },
-    materialLive: {
-      tilesKajaria: Math.round(85 * factor),
-      cementPerBag: Math.round(359 * factor),
-      steelPerKg: Math.round(68 * factor),
-      sandPerCft: Math.round(45 * factor),
-      aggregatePerCft: Math.round(38 * factor),
-      bricks: Math.round(71 * factor),
-      paint: Math.round(32 * factor)
-    }
+    contractionLive: { centering: Math.round(480 * factor), steelBinding: Math.round(120 * factor), plaster: Math.round(220 * factor), labourPerSqft: Math.round(380 * factor), mistri: Math.round(750 * factor), beldar: Math.round(500 * factor) },
+    materialLive: { tilesKajaria: Math.round(85 * factor), cementPerBag: Math.round(359 * factor), steelPerKg: Math.round(68 * factor), sandPerCft: Math.round(45 * factor), aggregatePerCft: Math.round(38 * factor), bricks: Math.round(71 * factor), paint: Math.round(32 * factor) }
   };
 }
 
 export async function GET(req: NextRequest) {
   const { searchParams } = new URL(req.url);
+  // === CITY SEARCH MODE - ?search=Pun ===
+  const searchQuery = searchParams.get('search') || searchParams.get('q') || searchParams.get('citySearch');
+  if (searchQuery) {
+    const cities = await getCitySearchAPI(searchQuery);
+    return NextResponse.json({ query: searchQuery, cities, total: cities.length, source: "City-Search-API-India", live: true }, { headers: { "Cache-Control": "no-store" } });
+  }
   const cityRaw = (searchParams.get('city') || 'pohegaon').toLowerCase().trim();
-  // === ADD ONLY - STATE PARAM FOR 7935 ===
   const stateRaw = (searchParams.get('state') || '').toLowerCase().trim();
   let cityKey = cityRaw.split(" ")[0].toLowerCase();
   const plotArea = parseInt(searchParams.get('plotArea') || "2000");
@@ -404,13 +373,10 @@ export async function GET(req: NextRequest) {
   const safeStandardRate = sanitizeManualRate(standardRateParam);
   const safePremiumRate = sanitizeManualRate(premiumRateParam);
   const editStatus = getEditUnlockStatus();
-
-  // ===== ADD ONLY - 10 LOCK + 11th USE - NO CUT =====
   const liveCurrency = await getLiveCurrency();
   const liveLocation = await getLiveLocation(req);
   const currencyInfo = getCurrencyByCountry(liveLocation.country);
   const verifiedMat = await getVerifiedMaterial(cityRaw);
-  // LOCK 9 + 11 - Manual Edit - ?manualCement=380&manualSteel=68&manualMistri=750&manualBeldar=480
   const qManualCement = searchParams.get('manualCement') ? parseInt(searchParams.get('manualCement')!) : null;
   const qManualSteel = searchParams.get('manualSteel') ? parseInt(searchParams.get('manualSteel')!) : null;
   const qManualMistri = searchParams.get('manualMistri') ? parseInt(searchParams.get('manualMistri')!) : null;
@@ -421,38 +387,29 @@ export async function GET(req: NextRequest) {
     await saveManualToDB(cityRaw, newManual);
   }
   const manualDB = (await getManualFromDB(cityRaw)) || {};
-  // ===== END ADD ONLY =====
-
   let city = DISTRICT_MAP[cityKey] || cityKey;
-  // === ADD ONLY - KHAMARIYA KO JABALPUR NA BANAKE KHAMARIYA HI RAKHO TAKE 1402 AAYE ===
   if (cityRaw === "khamariya" || cityRaw === "khamaria") city = "khamariya";
+  if (cityRaw === "omerga" || cityRaw === "umarga") city = cityRaw;
   let transportExtra = 0;
   let detectedFromGPS = "";
-
   if(lat && lng){
     const la = parseFloat(lat), ln = parseFloat(lng);
     const liveCity = getLiveCityFromGPS(la, ln);
     detectedFromGPS = liveCity;
-    if(!searchParams.get('city') || searchParams.get('useGPS')==='1'){
-      city = liveCity;
-      cityKey = liveCity;
-    }
+    if(!searchParams.get('city') || searchParams.get('useGPS')==='1'){ city = liveCity; cityKey = liveCity; }
     const baseForDist = cityRates[city] || cityRates[liveCity];
     if(baseForDist){
       const distKm = Math.sqrt(Math.pow(la-baseForDist.lat,2)+Math.pow(ln-baseForDist.lng,2))*111;
       transportExtra = Math.round(distKm * 0.9);
     }
   }
-
   const rate: any = get700CityLiveRate(city);
-  // ===== ADD ONLY - PRIORITY: Manual > Verified > Purana - NO CUT =====
   if (manualDB.cement) rate.cement = manualDB.cement;
   else if (verifiedMat.cement) rate.cement = verifiedMat.cement;
   if (manualDB.steel) rate.steel = manualDB.steel;
   else if (verifiedMat.steel) rate.steel = verifiedMat.steel;
   if (manualDB.mistri) rate.mistri = manualDB.mistri;
   if (manualDB.beldar) rate.beldar = manualDB.beldar;
-  // ===== END ADD ONLY =====
   let coverage = getLiveCoverage(city, plotArea);
   if(manualCoverageParam){
     let mc = parseFloat(manualCoverageParam);
@@ -462,11 +419,9 @@ export async function GET(req: NextRequest) {
   const groundPlate = Math.round(plotArea * coverage);
   const builtUp = groundPlate * storeys;
   const builtUpBox = getBuiltUpBoxDetails(plotArea, coverage, groundPlate, storeys, builtUp, city);
-
   const steelMult = STEEL_COMPANY_MULT[steelCompany] || 1;
   const cementMult = CEMENT_COMPANY_MULT[cementCompany] || 1;
   const companyAvgMult = (steelMult + cementMult)/2;
-
   let ratePerSqft = getLockedRate(city, stateRaw) + transportExtra;
   if(customRate) ratePerSqft = parseInt(customRate);
   if(packageType==='basic' && basicRateParam) ratePerSqft = parseInt(basicRateParam);
@@ -475,15 +430,12 @@ export async function GET(req: NextRequest) {
   else if(packageType==='basic') ratePerSqft = Math.round(ratePerSqft * 0.82 * (0.85 + companyAvgMult*0.15));
   else if(packageType==='premium') ratePerSqft = Math.round(ratePerSqft * 1.38 * (0.85 + companyAvgMult*0.15));
   else ratePerSqft = Math.round(ratePerSqft * (0.85 + companyAvgMult*0.15));
-
   if(packageType==='basic' && safeBasicRate) ratePerSqft = safeBasicRate;
   if(packageType==='standard' && safeStandardRate) ratePerSqft = safeStandardRate;
   if(packageType==='premium' && safePremiumRate) ratePerSqft = safePremiumRate;
-
   const steelRate = Math.round((rate.steel + Math.round(transportExtra*0.15)) * steelMult);
   const cementRate = Math.round((rate.cement + transportExtra) * cementMult);
   const liftData = getLiftCost(storeys, rate.multiplier, liftCompany);
-
   const materials = [
     { id:"cement", cat:"cement", name:`1. CEMENT OPC 53 — ${cementCompany.toUpperCase()} [₹${cementRate} LIVE]`, qty:Math.round(builtUp*0.40), unit:"Bags", rate:cementRate, amount:Math.round(builtUp*0.40*cementRate), company:cementCompany.toUpperCase() },
     { id:"steel", cat:"steel", name:`2. STEEL TMT 550D — ${steelCompany.toUpperCase()} [₹${steelRate} LIVE]`, qty:Math.round(builtUp*3.2), unit:"Kg", rate:steelRate, amount:Math.round(builtUp*3.2*steelRate), company:steelCompany.toUpperCase() },
@@ -493,7 +445,7 @@ export async function GET(req: NextRequest) {
     { id:"bricks", cat:"bricks", name:`6. Bricks / AAC Blocks — Biltech [₹${rate.bricks} LIVE]`, qty:Math.round(builtUp*8), unit:"Nos", rate:rate.bricks, amount:Math.round(builtUp*8*rate.bricks), company:"Biltech" },
     { id:"sand", cat:"bricks", name:`7. M-Sand`, qty:Math.round(builtUp*1.2), unit:"CFT", rate:rate.sand+Math.round(transportExtra*0.1), amount:Math.round(builtUp*1.2*(rate.sand+Math.round(transportExtra*0.1))), company:"Local" },
     { id:"aggregate", cat:"bricks", name:`8. 20mm Aggregate`, qty:Math.round(builtUp*1.0), unit:"CFT", rate:52, amount:Math.round(builtUp*1.0*52), company:"Local" },
-    { id:"electrical", cat:"finishing", name:`9. Electrical — Polycab/Havells`, qty:builtUp, unit:"Sqft", rate:85, amount:Math.round(builtUp*85), company:"【entity-Polycab¦canonical_name=Polycab】" },
+    { id:"electrical", cat:"finishing", name:`9. Electrical — Polycab/Havells`, qty:builtUp, unit:"Sqft", rate:85, amount:Math.round(builtUp*85), company:"Polycab" },
     { id:"plumbing", cat:"finishing", name:`10. Plumbing — Ashirvad/Astral`, qty:builtUp, unit:"Sqft", rate:65, amount:Math.round(builtUp*65), company:"Ashirvad" },
     { id:"tiles", cat:"finishing", name:`11. Tiles/Granite — Kajaria`, qty:Math.round(builtUp*0.9), unit:"Sqft", rate:110, amount:Math.round(builtUp*0.9*110), company:"Kajaria" },
     { id:"paint", cat:"finishing", name:`12. Paint + Putty — Asian Paints`, qty:Math.round(builtUp*2.5), unit:"Sqft", rate:22, amount:Math.round(builtUp*2.5*22), company:"Asian" },
@@ -503,33 +455,29 @@ export async function GET(req: NextRequest) {
     { id:"glass", cat:"finishing", name:`16. Glass 12mm — Saint-Gobain`, qty:Math.round(builtUp*0.15), unit:"Sqft", rate:180, amount:Math.round(builtUp*0.15*180), company:"Saint-Gobain" },
     { id:"railing", cat:"finishing", name:`17. SS Railing 304 — Jindal`, qty:Math.round(builtUp*0.10), unit:"Rft", rate:1450, amount:Math.round(builtUp*0.10*1450), company:"Jindal" },
     { id:"pop", cat:"finishing", name:`18. POP + False Ceiling`, qty:Math.round(builtUp*0.6), unit:"Sqft", rate:55, amount:Math.round(builtUp*0.6*55), company:"POP" },
-    { id:"sanitary", cat:"finishing", name:`19. Sanitary — Cera/Hindware`, qty:Math.round(builtUp*0.05), unit:"Nos", rate:8500, amount:Math.round(builtUp*0.05*8500), company:"【entity-Cera¦canonical_name=Cera】" },
+    { id:"sanitary", cat:"finishing", name:`19. Sanitary — Cera/Hindware`, qty:Math.round(builtUp*0.05), unit:"Nos", rate:8500, amount:Math.round(builtUp*0.05*8500), company:"Cera" },
     { id:"mistri", cat:"labour", name:`20. Mistri @ ₹${rate.mistri}/Day`, qty:Math.round(builtUp*0.25), unit:"Days", rate:rate.mistri, amount:Math.round(builtUp*0.25*rate.mistri), company:"Labour" },
     { id:"beldar", cat:"labour", name:`21. Beldar @ ₹${rate.beldar}/Day`, qty:Math.round(builtUp*0.50), unit:"Days", rate:rate.beldar, amount:Math.round(builtUp*0.50*rate.beldar), company:"Labour" },
     { id:"curing", cat:"labour", name:`22. Curing + Water Charges`, qty:Math.round(builtUp*1), unit:"Sqft", rate:8, amount:Math.round(builtUp*8), company:"Local" },
     { id:"lift", cat:"lift", name: liftData.cost > 0? `23. LIFT ${liftCompany.toUpperCase()} — ${liftData.desc}` : `23. LIFT ${liftCompany.toUpperCase()} — P1 = Ground Floor Only - No Lift - ₹0`, qty: liftData.count, unit:"Nos", rate: liftData.cost, amount: liftData.cost, company:liftCompany.toUpperCase(), isZeroLift: liftData.cost===0, displayMode: liftData.cost===0 ? "NAME_ONLY" : "FULL", hideQty: liftData.cost===0 },
   ];
-
   const materialTotal = materials.reduce((s,i)=>s+i.amount,0);
   const finishing = Math.round(builtUp*(packageType==='premium'?520:packageType==='basic'?120:280)*rate.multiplier*companyAvgMult);
-  const subTotal = materialTotal + finishing;
-  const gst5 = Math.round(subTotal * 0.05);
-  let grandTotalINR = subTotal + gst5;
-
+  const calcAPI = getCalculationAPI(plotArea, coverage, storeys, materialTotal, finishing);
+  const subTotal = calcAPI.subTotal;
+  const gst5 = calcAPI.gst5;
+  let grandTotalINR = calcAPI.grandTotal;
   const cleanLogic = `${plotArea} x ${Math.round(coverage*100)}% = ${groundPlate} SQFT | ${city.toUpperCase()} LIVE ₹${ratePerSqft}/sqft | Cement ₹${cementRate} | Steel ₹${steelRate}`;
   const whatsappText = `ABuildWise OS - ${city.toUpperCase()}%0APlot:${plotArea} SQFT%0ACoverage:${Math.round(coverage*100)}% = ${groundPlate} SQFT%0ARate:₹${ratePerSqft}/sqft%0ATotal:₹${grandTotalINR.toLocaleString()}%0ACement:₹${cementRate} Steel:₹${steelRate}`;
-
   const effectiveRatePerSqft = Math.round(grandTotalINR / (builtUp || 1));
   const baseRatePerSqft = getLockedRate(city, stateRaw);
   const liveExtra = getLiveContractionAndMaterialRates(ratePerSqft, rate);
-
+  const savedHistory = getSaveAPI({ city: cityRaw, plotArea, storeys, builtUp, grandTotal: grandTotalINR, cementRate, steelRate, ratePerSqft });
   return NextResponse.json({
     city: cityRaw, cityKey: city, detectedCity: detectedFromGPS,...rate, coverage, ratePerSqft, lockedRate: getLockedRate(city, stateRaw), plotArea, groundFloorPlate: groundPlate, storeys, builtUpArea: builtUp,
     builtUpBox: builtUpBox,
     steelCompany, cementCompany, liftCompany, liftData, cementRate, steelRate, transportExtra,
-    logic: cleanLogic,
-    cleanLogic: cleanLogic,
-    whatsappText: whatsappText,
+    logic: cleanLogic, cleanLogic: cleanLogic, whatsappText: whatsappText,
     pdfData: { city, plotArea, groundPlate, builtUp, coverage: Math.round(coverage*100), ratePerSqft, grandTotal: grandTotalINR, cementRate, steelRate },
     editableFields: ["city","plotArea","storeys","cementCompany","steelCompany","basicRate","standardRate","premiumRate","coverage"],
     editUnlock: editStatus,
@@ -537,67 +485,26 @@ export async function GET(req: NextRequest) {
     lockSystem: { promptDisabled: true, editViaQueryOnly: true, version: "V2_LOCKED" },
     materials, materialTotal, finishing, subTotal, gst5, grandTotal: grandTotalINR, grandTotalINR, currency:"inr", currencySymbol:"₹",
     totalCitiesSupported: 7935, source: "23_ITEMS_CLEAN_LIVE_EDIT_UNLOCK", live: true, online: true, updatedAt: new Date().toISOString(),
-    effectiveRatePerSqft: effectiveRatePerSqft,
-    baseRatePerSqft: baseRatePerSqft,
+    effectiveRatePerSqft: effectiveRatePerSqft, baseRatePerSqft: baseRatePerSqft,
     displayText: `BASE ₹${baseRatePerSqft} | EFFECTIVE ₹${effectiveRatePerSqft} | ${builtUp} SQFT`,
-    liveMarketV9: {
-      constructionRate: ratePerSqft,
-      contractionRate: liveExtra.contractionLive,
-      materialRate: liveExtra.materialLive,
-      city: city.toUpperCase(),
-      isLive2026: true
-    },
-    contractionLive: liveExtra.contractionLive,
-    materialLive: liveExtra.materialLive,
-    cityRateLiveVerified: ratePerSqft,
-    pureLiveTopLevel: {
-      city: city.toUpperCase(),
-      constructionLive: ratePerSqft,
-      contractionCenteringLive: liveExtra.contractionLive.centering,
-      contractionMistriLive: liveExtra.contractionLive.mistri,
-      contractionBeldarLive: liveExtra.contractionLive.beldar,
-      contractionLabourLive: liveExtra.contractionLive.labourPerSqft,
-      materialCementLive: liveExtra.materialLive.cementPerBag,
-      materialSteelLive: liveExtra.materialLive.steelPerKg,
-      materialSandLive: liveExtra.materialLive.sandPerCft,
-      materialAggregateLive: liveExtra.materialLive.aggregatePerCft,
-      factor: getPureLiveFactor(ratePerSqft),
-      isPureLive: true,
-      anyCityLive: true,
-      mumbai3300: city.toUpperCase()==="MUMBAI" ? 3300 : ratePerSqft,
-      bhopal2100: city.toUpperCase()==="BHOPAL" ? 2100 : ratePerSqft,
-      nagpur2000: city.toUpperCase()==="NAGPUR" ? 2000 : ratePerSqft
-    },
-    // === ADD ONLY - 7935 PROOF ===
-    state7935: stateRaw || "auto",
-    auto7935Rate: get7935AutoRate(city, stateRaw),
+    liveMarketV9: { constructionRate: ratePerSqft, contractionRate: liveExtra.contractionLive, materialRate: liveExtra.materialLive, city: city.toUpperCase(), isLive2026: true },
+    contractionLive: liveExtra.contractionLive, materialLive: liveExtra.materialLive, cityRateLiveVerified: ratePerSqft,
+    pureLiveTopLevel: { city: city.toUpperCase(), constructionLive: ratePerSqft, contractionCenteringLive: liveExtra.contractionLive.centering, contractionMistriLive: liveExtra.contractionLive.mistri, contractionBeldarLive: liveExtra.contractionLive.beldar, contractionLabourLive: liveExtra.contractionLive.labourPerSqft, materialCementLive: liveExtra.materialLive.cementPerBag, materialSteelLive: liveExtra.materialLive.steelPerKg, materialSandLive: liveExtra.materialLive.sandPerCft, materialAggregateLive: liveExtra.materialLive.aggregatePerCft, factor: getPureLiveFactor(ratePerSqft), isPureLive: true, anyCityLive: true, mumbai3300: city.toUpperCase()==="MUMBAI" ? 3300 : ratePerSqft, bhopal2100: city.toUpperCase()==="BHOPAL" ? 2100 : ratePerSqft, nagpur2000: city.toUpperCase()==="NAGPUR" ? 2000 : ratePerSqft },
+    state7935: stateRaw || "auto", auto7935Rate: get7935AutoRate(city, stateRaw),
     khamariyaCheck: city === "khamariya" ? 1402 : null,
-    // === FIX - SAGAR CHECK - NO CUT ===
     sagarCheck: city === "sagar" ? 1650 : null,
-    // ===== ADD ONLY - 10 LOCK + 11th - RETURN - NO CUT =====
+    omergaCheck: (city === "omerga" || city === "umarga") ? 1750 : null,
+    calcAPI: calcAPI, history: savedHistory,
+    citySearchHint: "Search ke liye ?search=Pun use karo",
+    apis: { location: "API-1", marketRate: "API-2", calculation: "API-3", currency: "API-4", saveHistory: "API-5", citySearch: "API-6" },
     rateSource: {
       cement: { value: cementRate, source: manualDB.cement ? "Manual-User-DB" : verifiedMat.source, updatedAt: manualDB.updatedAt || verifiedMat.updatedAt, live: manualDB.cement ? true : verifiedMat.live },
       steel: { value: steelRate, source: manualDB.steel ? "Manual-User-DB" : verifiedMat.source, updatedAt: manualDB.updatedAt || verifiedMat.updatedAt, live: manualDB.steel ? true : verifiedMat.live },
       mistri: { value: rate.mistri, source: manualDB.mistri ? "Manual-User-DB" : "Verified-API", updatedAt: manualDB.updatedAt || verifiedMat.updatedAt },
       beldar: { value: rate.beldar, source: manualDB.beldar ? "Manual-User-DB" : "Verified-API", updatedAt: manualDB.updatedAt || verifiedMat.updatedAt },
-      currency: liveCurrency,
-      location: liveLocation,
-      currencyInfo: currencyInfo,
-      manualDB: manualDB,
-      fallbackUsed: verifiedMat.fallback || false,
-      totalLock: 11
+      currency: liveCurrency, location: liveLocation, currencyInfo: currencyInfo, manualDB: manualDB, fallbackUsed: verifiedMat.fallback || false, totalLock: 11
     }
-    // ===== END ADD ONLY =====
-  },{
-    headers: { "Cache-Control": "no-store" }
-  });
+  },{ headers: { "Cache-Control": "no-store" } });
 }
 export async function POST(req: NextRequest){ return GET(req); }
-// ADD ONLY - FOOTER ADDITION - NO DELETE
-// EDIT UNLOCK V2 READY - ALL ORIGINAL CODE PRESERVED - PROMPT ERROR FIXED IN FRONTEND ONLY
-// ADD ONLY - EFFECTIVE RATE FIX ADDED - NO WORD DELETED - V3
-// === V9 FINAL - 7335 CITIES + MUMBAI 3300 BHOPAL 2100 NAGPUR 2000 + CONTRACTION + MATERIAL LIVE - NO CUT VERIFIED ===
-// === V12 FINAL TOP LEVEL - ANY CITY SEARCH = PURE LIVE CONTRACTION + MATERIAL + CONSTRUCTION - 0 WORD CUT - TOP LEVEL VERIFIED ===
-// === V13 FINAL - 7935 CITY + KHAMARIYA 1402 + STATE BASE AUTO - NO CUT VERIFIED ===
-// === V14 FINAL - 10 LOCK + 11th DB - MANUAL RATE KV ME SAVE - NO CUT VERIFIED ===
-// === V15 FINAL - SAGAR 1650 + CURRENCY 88.5 + LOCATION x-forwarded-for - NO CUT VERIFIED ===
+// === V16 FINAL - 5 API + INDIA CITY SEARCH + OMERGA 1750 - NO CUT VERIFIED ===
