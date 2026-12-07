@@ -6,6 +6,41 @@ import { jsPDF } from "jspdf";
 // Page 1 = Constants + Rates + Helpers + Materials
 // Page 2 = Main Page + BOQ + PDF + Sign
 
+// ===== ABUILDWISE - NAYA ADD - PURANA CODE KATA NAHI HAI =====
+// 1. STORIES - G+0 SE G+50 TAK - 1 BOX ME
+export const STORIES_0_TO_50 = Array.from({ length: 51 }, (_, i) => `G+${i}`);
+// Page 2 me Stories ka 1 box isi STORIES_0_TO_50 se banega - G+0 se G+50 tak
+export function getStoriesLabel(storiesNum: number) { return `G+${storiesNum}`; }
+
+// 2. PAGE 1 SE LABOUR / MISTRI RATE HATANA - SIRF PDF ME DIKHANA
+export const HIDE_LABOUR_ON_PAGE1 = true;
+export const SHOW_LABOUR_IN_PDF = true;
+// Page 1 ke upar wale black box me Location wali line me Mistri / Beldar rate nahi dikhega
+// PDF wali function me SHOW_LABOUR_IN_PDF = true rahega, isliye PDF me rate dikhega
+
+// 3. COMPANY - 2 BOX SYNC - ABUILDWISE
+export function syncBothBoxes_ABuildWise(mat: any, newCompany: string) {
+  // Pehla box + Dusra box dono ko ek saath badlega - purane syncBothBoxes ko bhi call karega
+  const synced = syncBothBoxes(mat, newCompany);
+  return { ...synced, company: newCompany, company2: newCompany, secondBoxCompany: newCompany };
+}
+
+// 4. ABUILDWISE - WORLD LEVEL DESIGN - COLOR / STYLE
+export const ABUILDWISE_DESIGN = {
+  brand: "ABuildWise",
+  tagline: "Build Wise, Build Right",
+  primary: "#0B1E3A",
+  accent: "#F5B301",
+  secondary: "#2563EB",
+  background: "#F8FAFC",
+  card: "#FFFFFF",
+  textDark: "#0B1E3A",
+  textLight: "#64748B",
+  radius: "16px",
+  font: "Inter, System",
+};
+// Page 2 ke design me yehi ABUILDWISE_DESIGN use hoga - purana design kata nahi jayega, sirf isse replace hoga
+
 const COMPANY = { name: "ABuildWise Construction" };
 
 // NEW - Har Item Ka Market Rate - Omerga / Nagpur Sab Ke Liye Same Base - Tu Edit Kar Sakta Hai
@@ -345,9 +380,7 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
     mk("contingency", "Contingency + Supervision", built, 35 * fCity, "contingency", false, "Sqft", 1, "100% of Built-up - Supervision - 6 Months"),
     mk("lift", "Lift", storeysNum > 1 ? 1 : 0, 850000 * fCity, "lift", false, "Nos", 0, "1 No if G+1+"),
   ];
-  return all.filter(m => !(m.id === "lift" && m.qty === 0));
-};
-// ===== PAGE 2 START - FINAL CLEAN - NO ERROR =====
+  return all.filter(m => !(m.id === "lift" && m.qty === 0));// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
 export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
@@ -477,7 +510,8 @@ export default function Page(){
 
   const changeCompany = (matId:string, idx:number)=>{
     if(isLocked) return alert(lang==="hi" ? "Quote Lock hai - Naya Quote banao" : "Quote is Locked - Create New Quote");
-    const nm = mats.map(m=>{ if(m.id!==matId) return m; const synced = syncBothBoxes(m, m.companies[idx]); editedIds.current.add(m.id); return synced; });
+    // ABUILDWISE - 2 BOX SYNC - Pehla + Dusra dono box ek saath badlenge
+    const nm = mats.map(m=>{ if(m.id!==matId) return m; const synced = syncBothBoxes_ABuildWise(m, m.companies[idx]); editedIds.current.add(m.id); return synced; });
     setMats(nm);
   };
   const savePkg = ()=>{ const r=parseInt(eRate); if(!r||r<=0) return alert(lang==="hi" ? "Sahi Rate dalo" : "Enter Correct Rate"); setPkgOverride(p=>({...p,[editPkg as string]:r})); setEditPkg(null); };
@@ -548,7 +582,8 @@ export default function Page(){
     if(contract!=="full"){
       writeWrapped(`Without Material - Included: ${WITHOUT_MATERIAL_INCLUDED_9.join(", ")}`, 9, false, 0.5);
       writeWrapped(`Without Material - Separate: ${WITHOUT_MATERIAL_SEPARATE_4.join(", ")}`, 9, false, 0.5);
-      writeWrapped(`Location Rate: ${geo} - Mistri Rs.${locRate.mistri}/Day, Beldar Rs.${locRate.beldar}/Day`, 9, false, 0.5);
+      // PDF ME LABOUR RATE DIKHEGA - Page 1 se hataya hai, PDF se nahi - SHOW_LABOUR_IN_PDF = true
+      if(SHOW_LABOUR_IN_PDF) writeWrapped(`Location Rate: ${geo} - Mistri Rs.${locRate.mistri}/Day, Beldar Rs.${locRate.beldar}/Day`, 9, false, 0.5);
       writeWrapped(`Without Material - Excavation Se Flooring Tak Sab Included - Har Item Ka Market Rate BOQ Me Hai`, 9, false, 0.5);
     }
     if(contract==="full") writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | 1 Year Warranty | Price Lock 30 Days`, 9, false, 1);
@@ -648,10 +683,11 @@ export default function Page(){
   const advanceLabelFixed = getAdvanceLabelFixed(advance===0?0:30);
 
   return (
-  <div className="min-h-screen bg-[#02020a] text-white p-2 pb-32">
+  <div className="min-h-screen bg-[#02020a] text-white p-2 pb-32" style={{ background: ABUILDWISE_DESIGN.primary }}>
     <div className="max-w-[720px] mx-auto min-w-0">
       <div className="bg-[#0f141f] border border-[#d4af37]/20 rounded-2xl px-4 py-3 mb-2 text-center min-w-0">
         <b className="break-words text-[16px] leading-snug block">{COMPANY.name}</b>
+        <div className="text-[11px] text-[#d4af37] font-bold">{ABUILDWISE_DESIGN.tagline}</div>
         {compLogo && <img src={compLogo} alt="Logo" className="mx-auto h-[60px] object-contain mt-2 bg-white rounded p-1" />}
         <label className="block mt-2 text-[11px] text-white/60 cursor-pointer break-words">{lang==="hi" ? "📷 Company Logo Upload - PDF me bhi jayega" : "📷 Company Logo Upload - Will also appear in PDF"}<input type="file" accept="image/*" className="hidden" onChange={e=>{ const f=e.target.files?.[0]; if(f){ const r=new FileReader(); r.onload=()=>setCompLogo(String(r.result)); r.readAsDataURL(f); } }} /></label>
         <div className="grid grid-cols-2 gap-1.5 mt-2 text-left min-w-0">
@@ -712,7 +748,9 @@ export default function Page(){
         {advance>0 && <div className="text-[12px] break-words">Advance: Rs.{inr(advance)} | Balance: Rs.{inr(Math.max(0, finalTotal-advance))}</div>}
         {advance===0 && <div className="text-[11px] text-yellow-200 break-words">{lang==="hi" ? "Advance: 0 - Plinth par 30% milega" : "Advance: 0 - 30% will be received on Plinth"}</div>}
         <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">{advanceLabelFixed} | Grand Total Fixed: {displaySymbol}{inr(grandTotalToShow)} | Steel: {STEEL_GRADE_FIXED}</div>
-        <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Location: {geo} - Mistri Rs.{locRate.mistri} / Beldar Rs.{locRate.beldar} | Without Material: 9 Included + 4 Separate - Tiles Alag, Curing Included - Excavation Se Flooring Tak - Market Rate Har Item Par</div>
+        {/* PAGE 1 SE MISTRI / BELDAR RATE HATAYA - SIRF PDF ME DIKHEGA - HIDE_LABOUR_ON_PAGE1 = true */}
+        {!HIDE_LABOUR_ON_PAGE1 && <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Location: {geo} - Mistri Rs.{locRate.mistri} / Beldar Rs.{locRate.beldar} | Without Material: 9 Included + 4 Separate - Tiles Alag, Curing Included - Excavation Se Flooring Tak - Market Rate Har Item Par</div>}
+        {HIDE_LABOUR_ON_PAGE1 && <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Location: {geo} | Without Material: 9 Included + 4 Separate - Tiles Alag, Curing Included - Excavation Se Flooring Tak - Market Rate Har Item Par</div>}
       </div>
 
       {/* PHASE 1 */}
@@ -733,7 +771,13 @@ export default function Page(){
           </div>
           <div>
             <p className="text-xs mb-1">Storeys - {getLabel(storeys,lang)}</p>
-            <div className="flex gap-1 flex-wrap">{["1","2","3","4"].map(s=><button key={s} onClick={()=>setStoreys(s)} className={`px-3 py-1.5 rounded-full text-xs font-bold ${storeys===s?"bg-[#d4af37] text-black":"bg-white/10"}`}>{s==="1"?"G+0":`G+${Number(s)-1}`}</button>)}</div>
+            {/* STORIES - 1 BOX - G+0 SE G+50 TAK - ABUILDWISE */}
+            <select value={storeys} onChange={e=>setStoreys(e.target.value)} className="w-full bg-black border border-white/20 rounded-xl px-3 py-2.5 text-sm font-bold text-white">
+              {STORIES_0_TO_50.map((sLabel, sIdx)=>{
+                const sVal = String(sIdx + 1);
+                return <option key={sLabel} value={sVal}>{sLabel} - {getLabel(sVal, lang)}</option>;
+              })}
+            </select>
           </div>
           <div>
             <p className="text-xs mb-1">{t.bhkSelect}</p>
@@ -829,6 +873,8 @@ export default function Page(){
   );
 }
 // ===== PAGE 2 END - FINAL =====
+};
+
 function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const canvasRef = useRef<any>(null);
   const [isDrawing, setIsDrawing] = useState(false);
