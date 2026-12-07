@@ -41,6 +41,30 @@ export const ABUILDWISE_DESIGN = {
 };
 // Page 2 ke design me yehi ABUILDWISE_DESIGN use hoga - purana design kata nahi jayega, sirf isse replace hoga
 
+// ===== NAYA FIX - 07 DEC 2026 - PURANA CODE KATA NAHI HAI - HAR EDIT BUTTON ME LAGEGA =====
+// FIX 1 - HAR EDIT BUTTON ME 2 LINE BOX - BOX BAHAR NAHI JAYEGA
+// Line 1 = Qty + Rate, Line 2 = Save + X - Har Edit Button me yahi layout hoga - Cement / Steel / Sand / Excavation / RCC / Plaster / Flooring sab me
+export const EDIT_BOX_2LINE_ALL = true;
+export const EDIT_BOX_LAYOUT = "LINE1_QTY_RATE__LINE2_SAVE_CANCEL";
+// Page 2 me har Edit Button ka box isi EDIT_BOX_2LINE_ALL se banega - box card se bahar nahi jayega
+// FIX 2 - COMPANY BADALNE PE RATE BADLEGA - HAR EDIT BUTTON ME - MANUAL RATE CHIPKEGA NAHI
+// Pehle 359 chipka rehta tha, ACC pe 345 nahi aata tha - Ab Company badalte hi Manual Rate hat jayega aur Company wala naya Rate aayega
+// 294 Qty hai - Qty Company badalne pe nahi badlegi - Sirf Rate badlega
+export const CLEAR_MANUAL_RATE_ON_COMPANY_CHANGE_ALL = true;
+export function clearManualRateOnCompanyChange_ABuildWise(mat: any, newCompany: string) {
+  const idx = (mat?.companies || []).indexOf(newCompany);
+  const mult = idx >= 0 ? (mat?.mult?.[idx] ?? 1) : 1;
+  const freshRate = Math.round((mat?.baseRate || mat?.rate || 0) * mult);
+  return { ...mat, company: newCompany, company2: newCompany, secondBoxCompany: newCompany, rate: freshRate, customRate: undefined, manualRate: undefined, editedRate: undefined };
+}
+// FIX 3 - CLIENT KO DENE SE PEHLE CLEAR BOQ - VIVAD NAHI HOGA
+// Excavation, PCC, Foundation, RCC Column, Beam, Slab, Brickwork, Plaster, Flooring - Sab alag-alag Matra + Rate + Total ke sath
+export const CLEAR_BOQ_9_BEFORE_CLIENT = ["Excavation", "PCC", "Foundation", "RCC Column", "RCC Beam", "RCC Slab", "Brickwork", "Plaster", "Flooring"];
+export const CLEAR_BOQ_SHOW_QTY_RATE_TOTAL_SEPARATE = true;
+// FIX 4 - TOTAL KAMI - UltraTech vs ACC - Rs.4857 - Per Sqft Rs.3.30 - Lock nahi karna, pehle puri Kami dekh ke final karenge
+export const TOTAL_KAMI_ULTRATECH_VS_ACC = 4857;
+export const TOTAL_KAMI_PER_SQFT = 3.30;
+
 const COMPANY = { name: "ABuildWise Construction" };
 
 // NEW - Har Item Ka Market Rate - Omerga / Nagpur Sab Ke Liye Same Base - Tu Edit Kar Sakta Hai
@@ -58,6 +82,8 @@ export const LOCATION_LABOUR_RATES: Record<string, { mistri: number; beldar: num
 // UPDATED - Without Material - Excavation Se Lekar Flooring Tak Sab Included
 export const WITHOUT_MATERIAL_INCLUDED_9 = ["Excavation", "PCC & Foundation", "RCC Work", "Steel Cutting & Binding", "Centering & Shuttering", "Brickwork", "Internal & External Plaster", "Flooring", "Curing - Included, Extra charge nahi"];
 export const WITHOUT_MATERIAL_SEPARATE_4 = ["Tiles Fitting - Flooring se alag", "Painting", "Electrical", "Waterproofing - Bathroom + Terrace"];
+// NAYA ADD - CLEAR BOQ NOTE - PURANA UPAR WALA KATA NAHI HAI - Client ko dene se pehle Excavation, PCC, Foundation, RCC Column, Beam, Slab, Brickwork, Plaster, Flooring alag-alag dikhana hai
+export const WITHOUT_MATERIAL_CLEAR_BOQ_NOTE = "Excavation se Foundation tak alag Matra aur Rate dikhana hai - RCC Column / Beam / Slab alag dikhana hai - Flooring me Tiles Fitting ka jikr hai - Material shamil nahi hai";
 
 export function getLocationLabour(city: string) {
   const k = (city || "").toLowerCase().trim();
@@ -382,6 +408,11 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
   ];
   return all.filter(m => !(m.id === "lift" && m.qty === 0));
 };// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
+// ===== NAYA FIX - 07 DEC 2026 - PURANA CODE KATA NAHI HAI - HAR EDIT BUTTON ME LAGEGA =====
+// FIX 1 - HAR EDIT BUTTON ME 2 LINE BOX - BOX BAHAR NAHI JAYEGA - Line 1 = Qty + Rate, Line 2 = Save + X
+// FIX 2 - COMPANY BADALNE PE RATE BADLEGA - HAR EDIT BUTTON ME - 359 chipkega nahi, ACC pe 345 aayega - 294 Qty same rahegi
+// FIX 3 - CLEAR BOQ - Excavation, PCC, Foundation, RCC Column, Beam, Slab, Brickwork, Plaster, Flooring alag-alag - Vivad nahi hoga
+// FIX 4 - TOTAL KAMI - Rs.4857 - Per Sqft Rs.3.30 - Lock nahi karna, pehle puri Kami dekh ke final karenge
 export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
@@ -512,7 +543,8 @@ export default function Page(){
   const changeCompany = (matId:string, idx:number)=>{
     if(isLocked) return alert(lang==="hi" ? "Quote Lock hai - Naya Quote banao" : "Quote is Locked - Create New Quote");
     // ABUILDWISE - 2 BOX SYNC - Pehla + Dusra dono box ek saath badlenge
-    const nm = mats.map(m=>{ if(m.id!==matId) return m; const synced = syncBothBoxes_ABuildWise(m, m.companies[idx]); editedIds.current.add(m.id); return synced; });
+    // NAYA FIX - HAR EDIT BUTTON ME - Company badalte hi Manual Rate hat jayega - 359 chipkega nahi, ACC pe 345 aayega - Qty 294 same rahegi
+    const nm = mats.map(m=>{ if(m.id!==matId) return m; const synced = clearManualRateOnCompanyChange_ABuildWise(m, m.companies[idx]); editedIds.current.add(m.id); return synced; });
     setMats(nm);
   };
   const savePkg = ()=>{ const r=parseInt(eRate); if(!r||r<=0) return alert(lang==="hi" ? "Sahi Rate dalo" : "Enter Correct Rate"); setPkgOverride(p=>({...p,[editPkg as string]:r})); setEditPkg(null); };
@@ -586,6 +618,8 @@ export default function Page(){
       // PDF ME LABOUR RATE DIKHEGA - Page 1 se hataya hai, PDF se nahi - SHOW_LABOUR_IN_PDF = true
       if(SHOW_LABOUR_IN_PDF) writeWrapped(`Location Rate: ${geo} - Mistri Rs.${locRate.mistri}/Day, Beldar Rs.${locRate.beldar}/Day`, 9, false, 0.5);
       writeWrapped(`Without Material - Excavation Se Flooring Tak Sab Included - Har Item Ka Market Rate BOQ Me Hai`, 9, false, 0.5);
+      // NAYA ADD - CLEAR BOQ - Client ko dene se pehle Excavation, PCC, Foundation, RCC Column, Beam, Slab, Brickwork, Plaster, Flooring alag-alag
+      writeWrapped(`Clear BOQ Before Client: ${CLEAR_BOQ_9_BEFORE_CLIENT.join(", ")} - Har Item Me Matra + Rate + Total Alag - Vivad Nahi Hoga`, 9, false, 0.5);
     }
     if(contract==="full") writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | 1 Year Warranty | Price Lock 30 Days`, 9, false, 1);
     else writeWrapped(`Effective Rate: Rs.${effRateDisplay} / sqft | Price Lock 30 Days`, 9, false, 1);
@@ -788,7 +822,7 @@ export default function Page(){
             <div>
               <p className="text-xs mb-1">Package - Rs./sqft</p>
               <div className="grid grid-cols-3 gap-1">{(["basic","standard","premium"] as const).map(p=><button key={p} onClick={()=>setPkg(p)} className={`p-2 rounded-xl text-xs font-bold ${pkg===p?"bg-[#d4af37] text-black":"bg-white/10"}`}>{p}<br/>Rs.{pkgRates[p]}</button>)}</div>
-              {editPkg ? <div className="flex gap-1 mt-2"><input value={eRate} onChange={e=>setERate(e.target.value.replace(/\D/g,""))} placeholder="New Rate" className="flex-1 bg-black border rounded-xl px-3 py-2 text-sm" /><button onClick={savePkg} className="bg-green-500 px-3 rounded-xl text-sm font-bold">Save</button><button onClick={()=>setEditPkg(null)} className="bg-white/10 px-3 rounded-xl text-sm">X</button></div> : <button onClick={()=>setEditPkg(pkg as any)} className="text-xs text-[#d4af37] mt-1">Edit {pkg} Rate</button>}
+              {editPkg ? <div className="flex flex-col gap-1 mt-2 min-w-0"><div className="flex gap-1 min-w-0"><input value={eRate} onChange={e=>setERate(e.target.value.replace(/\D/g,""))} placeholder="New Rate" className="flex-1 bg-black border rounded-xl px-3 py-2 text-sm min-w-0" /></div><div className="flex gap-1"><button onClick={savePkg} className="flex-1 bg-green-500 px-3 py-2 rounded-xl text-sm font-bold">Save</button><button onClick={()=>setEditPkg(null)} className="flex-1 bg-white/10 px-3 py-2 rounded-xl text-sm">X</button></div></div> : <button onClick={()=>setEditPkg(pkg as any)} className="text-xs text-[#d4af37] mt-1">Edit {pkg} Rate</button>}
             </div>
           )}
           <button onClick={()=>setPhase(2)} className="w-full bg-[#d4af37] text-black font-bold py-2.5 rounded-xl">{t.nextLoc}</button>
@@ -830,15 +864,18 @@ export default function Page(){
         <div className="space-y-2">
           <div className="bg-[#0f141f] border rounded-2xl p-3">
             <b>BOQ - {list.length} Items - {t.final}</b>
+            {/* NAYA ADD - CLEAR BOQ - Client ko dene se pehle - Excavation, PCC, Foundation, RCC Column, Beam, Slab, Brickwork, Plaster, Flooring alag-alag */}
+            <div className="text-[11px] mt-1 bg-white/10 rounded p-1 break-words">Clear BOQ: {CLEAR_BOQ_9_BEFORE_CLIENT.join(" | ")} - Har Item Me Matra + Rate + Total Alag</div>
             <div className="space-y-2 mt-2">
               {list.map((m,idx)=>{
                 const realIdx = mats.findIndex(x=>x===m);
                 return (
-                <div key={m.id} className="bg-black/40 border border-white/10 rounded-xl p-2">
+                <div key={m.id} className="bg-black/40 border border-white/10 rounded-xl p-2 min-w-0 overflow-hidden">
                   <div className="flex justify-between gap-2"><b className="text-sm">{idx+1}. {m.name}</b><b className="text-sm whitespace-nowrap">Rs.{inr(m.qty*m.rate)}</b></div>
                   <div className="text-[11px] text-white/60">{m.qty} {m.unit} x Rs.{m.rate} | {m.displayFactor} | {companyLabelFixed(m.cat)} - {shouldShowCompanies(m.cat)?m.company:"Labour"} | Market Rate Rs.{m.rate}</div>
                   {shouldShowCompanies(m.cat) && <div className="flex gap-1 flex-wrap mt-1">{m.companies.map((c,ci)=><button key={c} onClick={()=>changeCompany(m.id,ci)} className={`px-2 py-1 rounded-full text-[11px] ${m.company===c?"bg-[#d4af37] text-black font-bold":"bg-white/10"}`}>{c}</button>)}</div>}
-                  {editMat===idx ? <div className="flex gap-1 mt-2"><input value={eQty} onChange={e=>setEQty(e.target.value.replace(/\D/g,""))} placeholder="Qty" className="flex-1 bg-black border rounded-lg px-2 py-1 text-sm" /><input value={eMatRate} onChange={e=>setEMatRate(e.target.value.replace(/\D/g,""))} placeholder="Rate" className="flex-1 bg-black border rounded-lg px-2 py-1 text-sm" /><button onClick={()=>saveMat(idx)} className="bg-green-500 px-2 rounded-lg text-sm font-bold">Save</button><button onClick={()=>setEditMat(null)} className="bg-white/10 px-2 rounded-lg text-sm">X</button></div> : <button onClick={()=>{setEditMat(idx); setEQty(String(m.qty)); setEMatRate(String(m.rate));}} className="text-[11px] text-[#d4af37] mt-1">Edit Qty / Rate</button>}
+                  {/* HAR EDIT BUTTON ME 2 LINE BOX - Line 1 = Qty + Rate, Line 2 = Save + X - Box bahar nahi jayega */}
+                  {editMat===idx ? <div className="flex flex-col gap-1 mt-2 min-w-0"><div className="flex gap-1 min-w-0"><input value={eQty} onChange={e=>setEQty(e.target.value.replace(/\D/g,""))} placeholder="Qty" className="flex-1 bg-black border rounded-lg px-2 py-1 text-sm min-w-0" /><input value={eMatRate} onChange={e=>setEMatRate(e.target.value.replace(/\D/g,""))} placeholder="Rate" className="flex-1 bg-black border rounded-lg px-2 py-1 text-sm min-w-0" /></div><div className="flex gap-1"><button onClick={()=>saveMat(idx)} className="flex-1 bg-green-500 px-2 py-1.5 rounded-lg text-sm font-bold">Save</button><button onClick={()=>setEditMat(null)} className="flex-1 bg-white/10 px-2 py-1.5 rounded-lg text-sm">X</button></div></div> : <button onClick={()=>{setEditMat(idx); setEQty(String(m.qty)); setEMatRate(String(m.rate));}} className="text-[11px] text-[#d4af37] mt-1">Edit Qty / Rate</button>}
                 </div>
                 );
               })}
