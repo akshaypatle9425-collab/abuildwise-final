@@ -380,7 +380,8 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
     mk("contingency", "Contingency + Supervision", built, 35 * fCity, "contingency", false, "Sqft", 1, "100% of Built-up - Supervision - 6 Months"),
     mk("lift", "Lift", storeysNum > 1 ? 1 : 0, 850000 * fCity, "lift", false, "Nos", 0, "1 No if G+1+"),
   ];
-  return all.filter(m => !(m.id === "lift" && m.qty === 0));// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
+  return all.filter(m => !(m.id === "lift" && m.qty === 0));
+};// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
 export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
@@ -873,7 +874,6 @@ export default function Page(){
   );
 }
 // ===== PAGE 2 END - FINAL =====
-};
 
 function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const canvasRef = useRef<any>(null);
