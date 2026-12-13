@@ -48,6 +48,16 @@ export function getCementSteelEditBoxesAPI(builtUp: number, cementRate: number, 
   };
 }
 
+// ===== FINAL FIX - 13 DEC 2026 - NAKLI API HATAKE ASLI SHEET API + MULT EK + 359 LOCK HATANA - PURANA CODE KATA NAHI HAI =====
+// FIX 5 - NAKLI API HATANA - Pehle getVerifiedMaterial me https://api.example-verified.com tha jo kabhi chalta hi nahi tha - Ab Google Sheet wali asli API lagegi - Sheet me rate badalte hi app me live aayega - Omerga 375, Nagpur 355
+// FIX 6 - MULT EK KARNA - TSX ka MULT [1, 0.96, 1.07, 0.90] hi final hai - Isliye TS ka STEEL / CEMENT MULT bhi isi se match kiya hai - Tata 1.16 -> 0.96, Jindal 1.09 -> 1.07, ACC 0.97 -> 0.96
+// FIX 7 - 359 LOCK HATANA - TSX Page 1 me getSingleRate ab fallback hi return karega - Isliye TS se aaya 375 / 355 lock nahi hoga - Omerga me 375 dikhega, 359 nahi chipkega
+export const MARKET_RATE_SHEET_API = true;
+export const MARKET_RATE_LOCK_REMOVED_TS = true;
+export const MULT_FINAL_SYNC_TS_TSX = [1, 0.96, 1.07, 0.90];
+// Google Sheet ID yahan dalni hai - Sheet ko Publish to web > CSV karna hai - Format: city,cement,steel,mistri,beldar
+export const GOOGLE_SHEET_ID_FOR_RATES = "TERI_SHEET_ID_YAHAN_DALO";
+
 // ===== API 5 - SAVE / HISTORY API =====
 let HISTORY_DB: any[] = [];
 function getSaveAPI(data: any) {
@@ -139,17 +149,29 @@ async function getLiveLocation(req: NextRequest) {
     return { city: "", country: "IN", source: "Fallback-Manual", updatedAt: new Date().toISOString(), live: false };
   }
 }
-// API 2 - Market Rate API
+// API 2 - Market Rate API - FINAL - NAKLI example-verified.com HATAKE GOOGLE SHEET WALI ASLI API
 async function getVerifiedMaterial(city: string) {
+  // PEHLE - Google Sheet se asli live rate try karo - Sheet me rate badalte hi yahan naya rate aayega
   try {
-    const r = await fetch(`https://api.example-verified.com/material?city=${encodeURIComponent(city)}`, { next: { revalidate: 3600 } });
-    const j: any = await r.json();
-    if (!j.cement) throw new Error("no data");
-    const data = { cement: j.cement, steel: j.steel, mistri: j.mistri || null, beldar: j.beldar || null, source: "Verified-Material-API", updatedAt: new Date().toISOString(), live: true, fallback: false };
-    VERIFIED_MEMORY[city] = data;
-    await kvSet(`verified_${city}`, data);
-    return data;
+    const sheetId = process.env.GOOGLE_SHEET_ID || GOOGLE_SHEET_ID_FOR_RATES;
+    if (sheetId && sheetId !== "TERI_SHEET_ID_YAHAN_DALO") {
+      const r = await fetch(`https://docs.google.com/spreadsheets/d/${sheetId}/gviz/tq?tqx=out:csv`, { next: { revalidate: 60 } });
+      const text = await r.text();
+      const lines = text.split("\n").slice(1);
+      for (const line of lines) {
+        const parts = line.split(",");
+        const c = (parts[0] || "").trim().toLowerCase().replace(/"/g, "");
+        if (c === city.toLowerCase()) {
+          const data = { cement: Number(parts[1]), steel: Number(parts[2]), mistri: Number(parts[3]) || null, beldar: Number(parts[4]) || null, source: "Google-Sheet-Live", updatedAt: new Date().toISOString(), live: true, fallback: false };
+          VERIFIED_MEMORY[city] = data;
+          await kvSet(`verified_${city}`, data);
+          return data;
+        }
+      }
+    }
+    throw new Error("sheet not found or city not in sheet");
   } catch {
+    // FALLBACK - Sheet na mile to purana VERIFIED_MEMORY / KV wala rate - Nakli example API kabhi call nahi hogi
     const fromKv = await kvGet(`verified_${city}`);
     const old = fromKv || VERIFIED_MEMORY[city] || VERIFIED_MEMORY["nagpur"];
     return { ...old, live: false, fallback: true, source: old.source + "-CACHED" };
@@ -352,8 +374,9 @@ function getLiftCost(storeys: number, multiplier: number, company: string = "oti
   const total = Math.round((base + (storeys * perFloor)) * multiplier * companyMul);
   return { cost: total, count, desc: `P${storeys} = Ground + ${storeys-1} Floors - ${count} Lift - ${company.toUpperCase()}` };
 }
-const STEEL_COMPANY_MULT: Record<string, number> = { "kamdhenu_nxt": 1.00, "tata_tiscon": 1.16, "jindal": 1.09, "sail": 1.05, "jsw": 1.12 };
-const CEMENT_COMPANY_MULT: Record<string, number> = { "ultratech": 1.00, "acc": 0.97, "ambuja": 0.95, "birla": 0.96, "dalmia": 0.94 };
+// FINAL FIX - MULT EK KARNA - TSX MULT [1, 0.96, 1.07, 0.90] se match - Pehle Tata 1.16 tha, ab 0.96 hai - Kamdhenu 68 -> Tata 65, UltraTech 359 -> ACC 345
+const STEEL_COMPANY_MULT: Record<string, number> = { "kamdhenu_nxt": 1.00, "tata_tiscon": 0.96, "jindal": 1.07, "sail": 0.90, "jsw": 1.07 };
+const CEMENT_COMPANY_MULT: Record<string, number> = { "ultratech": 1.00, "acc": 0.96, "ambuja": 1.07, "birla": 0.90, "dalmia": 0.94 };
 function getBuiltUpBoxDetails(plotArea: number, coverage: number, groundPlate: number, storeys: number, builtUp: number, city: string) {
   return { title: "BUILT-UP AREA BOX", plotArea: plotArea, coveragePercent: Math.round(coverage * 100), groundFloorPlate: groundPlate, storeys: storeys, storeysLabel: `P${storeys} = Ground + ${storeys-1} Floors`, builtUpArea: builtUp, formula: `${plotArea} x ${Math.round(coverage*100)}% = ${groundPlate} SQFT`, city: city.toUpperCase(), boxDisplay: `${plotArea} SQFT → ${Math.round(coverage*100)}% → ${groundPlate} Ground → ${builtUp} BUILT-UP`, isOnePage: true };
 }
