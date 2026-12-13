@@ -448,7 +448,23 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
   return all.filter(m => !(m.id === "lift" && m.qty === 0));
 };
 
-function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
+function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
+  const canvasRef = useRef<any>(null);
+  const [isDrawing, setIsDrawing] = useState(false);
+  const getPos = (e: any, canvas: any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
+  const startDraw = (e: any) => { const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext("2d"); ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; const p = getPos(e, canvas); ctx.beginPath(); ctx.moveTo(p.x, p.y); setIsDrawing(true); };
+  const draw = (e: any) => { if (!isDrawing) return; e.preventDefault(); const canvas = canvasRef.current; const ctx = canvas.getContext("2d"); const p = getPos(e, canvas); ctx.lineTo(p.x, p.y); ctx.stroke(); };
+  const endDraw = () => { if (!isDrawing) return; setIsDrawing(false); if (canvasRef.current) onChange(canvasRef.current.toDataURL()); };
+  const clear = () => { onChange(""); const c = canvasRef.current; if (c) c.getContext("2d").clearRect(0, 0, c.width, c.height); };
+  return (
+    <div className="bg-white text-black rounded-xl p-3 border min-w-0 flex flex-col relative z-10">
+      <p className="font-bold text-center text-sm break-words leading-tight min-h-[36px] flex items-center justify-center">{label}</p>
+      {value ? <img src={value} alt="sign" className="h-[90px] w-full object-contain bg-white border rounded my-2" /> : <canvas ref={canvasRef} width={260} height={90} onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={endDraw} className="w-full h-[90px] bg-[#fffbe6] border border-dashed rounded my-2 touch-none" />}
+      <p className="text-[11px] text-center text-gray-500 break-words min-h-[28px]">{hint}</p>
+      <button onClick={clear} className="w-full mt-2 bg-red-100 text-red-600 text-xs py-2 rounded break-words">X {clearLabel}</button>
+    </div>
+  );
+}// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
 // ===== NAYA FIX - 07 DEC 2026 - PURANA CODE KATA NAHI HAI - HAR EDIT BUTTON ME LAGEGA =====
 // FIX 1 - HAR EDIT BUTTON ME 2 LINE BOX - BOX BAHAR NAHI JAYEGA - Line 1 = Qty + Rate, Line 2 = Save + X
 // FIX 2 - COMPANY BADALNE PE RATE BADLEGA - HAR EDIT BUTTON ME - 359 chipkega nahi, ACC pe 345 aayega - 294 Qty same rahegi
@@ -976,21 +992,5 @@ export default function Page(){
   );
 }
 // ===== PAGE 2 END - FINAL =====
-  const canvasRef = useRef<any>(null);
-  const [isDrawing, setIsDrawing] = useState(false);
-  const getPos = (e: any, canvas: any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
-  const startDraw = (e: any) => { const canvas = canvasRef.current; if (!canvas) return; const ctx = canvas.getContext("2d"); ctx.strokeStyle = "#000"; ctx.lineWidth = 2.5; ctx.lineCap = "round"; const p = getPos(e, canvas); ctx.beginPath(); ctx.moveTo(p.x, p.y); setIsDrawing(true); };
-  const draw = (e: any) => { if (!isDrawing) return; e.preventDefault(); const canvas = canvasRef.current; const ctx = canvas.getContext("2d"); const p = getPos(e, canvas); ctx.lineTo(p.x, p.y); ctx.stroke(); };
-  const endDraw = () => { if (!isDrawing) return; setIsDrawing(false); if (canvasRef.current) onChange(canvasRef.current.toDataURL()); };
-  const clear = () => { onChange(""); const c = canvasRef.current; if (c) c.getContext("2d").clearRect(0, 0, c.width, c.height); };
-  return (
-    <div className="bg-white text-black rounded-xl p-3 border min-w-0 flex flex-col relative z-10">
-      <p className="font-bold text-center text-sm break-words leading-tight min-h-[36px] flex items-center justify-center">{label}</p>
-      {value ? <img src={value} alt="sign" className="h-[90px] w-full object-contain bg-white border rounded my-2" /> : <canvas ref={canvasRef} width={260} height={90} onMouseDown={startDraw} onMouseMove={draw} onMouseUp={endDraw} onTouchStart={startDraw} onTouchMove={draw} onTouchEnd={endDraw} className="w-full h-[90px] bg-[#fffbe6] border border-dashed rounded my-2 touch-none" />}
-      <p className="text-[11px] text-center text-gray-500 break-words min-h-[28px]">{hint}</p>
-      <button onClick={clear} className="w-full mt-2 bg-red-100 text-red-600 text-xs py-2 rounded break-words">X {clearLabel}</button>
-    </div>
-  );
-}
 
 // ===== PAGE 1 END - YAHAN SE PAGE 2 SHURU HOGA - KHALI LINE CHHODNA =====
