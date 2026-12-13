@@ -19,6 +19,35 @@ let VERIFIED_MEMORY: Record<string, any> = {
   "mumbai": { cement: 380, steel: 68, mistri: 1000, beldar: 700, source: "Verified-API", updatedAt: new Date().toISOString() },
 };
 
+// ===== FINAL FIX - TS - HAR EDIT BUTTON ME COMPANY CHANGE PAR DONO BOX (QTY + RATE) BHI CHANGE HONGE - PURANA CODE KATA NAHI HAI =====
+// TSX Page 1 me getEditBoxesForCompany + syncEditBothBoxesOnCompanyChange hai, ye TS API me usi ka same logic hai
+// Pehle problem: TSX me upar Total change ho jata tha, par Edit ke andar dono box purane reh jaate the - jaise Steel me Tata pe 65 aane ke baad bhi Edit box me 68 pada tha
+// Ab: API bhi company wise dono box ka naya Qty + Rate dega, TSX ka changeCompany usi se dono box bhar dega
+// Cement: UltraTech 359 -> ACC 345, Steel: Kamdhenu 68 -> Tata 65 - Qty same rahegi, sirf Rate badlega - manual rate chipkega nahi
+export const EDIT_BOTH_BOX_SYNC_API = true;
+export const EDIT_BOX_QTY_RATE_SYNC_ON_COMPANY_CHANGE_API = true;
+export function getEditBoxesForCompanyAPI(mat: any, newCompany: string) {
+  const companies = mat?.companies || [];
+  const idx = companies.indexOf(newCompany);
+  const mult = idx >= 0 ? (mat?.mult?.[idx] ?? 1) : 1;
+  const freshRate = Math.round((mat?.baseRate || mat?.rate || 0) * mult);
+  const freshQty = mat?.qty ?? 0;
+  return { qty: freshQty, rate: freshRate, qtyStr: String(freshQty), rateStr: String(freshRate) };
+}
+export function syncEditBothBoxesOnCompanyChangeAPI(mat: any, newCompany: string) {
+  const boxes = getEditBoxesForCompanyAPI(mat, newCompany);
+  return { ...mat, company: newCompany, company2: newCompany, secondBoxCompany: newCompany, qty: boxes.qty, rate: boxes.rate, editQty: boxes.qtyStr, editRate: boxes.rateStr, editQtyStr: boxes.qtyStr, editRateStr: boxes.rateStr, qtyBox: boxes.qtyStr, rateBox: boxes.rateStr, customRate: undefined, manualRate: undefined, editedRate: undefined };
+}
+// API se Cement / Steel ke liye dono box ka Qty + Rate nikalne ke liye - company mult ke hisab se
+export function getCementSteelEditBoxesAPI(builtUp: number, cementRate: number, steelRate: number, cementCompany: string, steelCompany: string) {
+  const cementQty = Math.round(builtUp * 0.40);
+  const steelQty = Math.round(builtUp * 3.2);
+  return {
+    cement: { qty: cementQty, rate: cementRate, qtyStr: String(cementQty), rateStr: String(cementRate), company: cementCompany },
+    steel: { qty: steelQty, rate: steelRate, qtyStr: String(steelQty), rateStr: String(steelRate), company: steelCompany },
+  };
+}
+
 // ===== API 5 - SAVE / HISTORY API =====
 let HISTORY_DB: any[] = [];
 function getSaveAPI(data: any) {
@@ -473,10 +502,16 @@ export async function GET(req: NextRequest) {
   const baseRatePerSqft = getLockedRate(city, stateRaw);
   const liveExtra = getLiveContractionAndMaterialRates(ratePerSqft, rate);
   const savedHistory = getSaveAPI({ city: cityRaw, plotArea, storeys, builtUp, grandTotal: grandTotalINR, cementRate, steelRate, ratePerSqft });
+  // FINAL FIX - TS - Dono box ke liye Cement / Steel ka Qty + Rate API se bhi bhejna - TSX Edit box isi se sync hoga
+  const editBothBoxesAPI = getCementSteelEditBoxesAPI(builtUp, cementRate, steelRate, cementCompany, steelCompany);
   return NextResponse.json({
     city: cityRaw, cityKey: city, detectedCity: detectedFromGPS,...rate, coverage, ratePerSqft, lockedRate: getLockedRate(city, stateRaw), plotArea, groundFloorPlate: groundPlate, storeys, builtUpArea: builtUp,
     builtUpBox: builtUpBox,
     steelCompany, cementCompany, liftCompany, liftData, cementRate, steelRate, transportExtra,
+    // FINAL FIX - TS - Har Edit Button me company change par dono box bhi change honge - API se hi Qty + Rate aayega
+    editBothBoxes: editBothBoxesAPI,
+    editBothBoxesSync: editBothBoxesAPI,
+    editBoxesForCompany: editBothBoxesAPI,
     logic: cleanLogic, cleanLogic: cleanLogic, whatsappText: whatsappText,
     pdfData: { city, plotArea, groundPlate, builtUp, coverage: Math.round(coverage*100), ratePerSqft, grandTotal: grandTotalINR, cementRate, steelRate },
     editableFields: ["city","plotArea","storeys","cementCompany","steelCompany","basicRate","standardRate","premiumRate","coverage"],
