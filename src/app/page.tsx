@@ -65,6 +65,35 @@ export const CLEAR_BOQ_SHOW_QTY_RATE_TOTAL_SEPARATE = true;
 export const TOTAL_KAMI_ULTRATECH_VS_ACC = 4857;
 export const TOTAL_KAMI_PER_SQFT = 3.30;
 
+// ===== FINAL FIX - PAGE 1 - HAR EDIT BUTTON ME COMPANY CHANGE PAR DONO BOX (QTY + RATE) BHI CHANGE HONGE - PURANA CODE KATA NAHI HAI =====
+// Ye fix Page 2 ke har Edit Button me lagega - Cement / Steel / Sand / Aggregate / Bricks / Electrical / Plumbing / Tiles / Marble / Paint / Waterproofing / Doors / Windows / Railing / POP / Sanitary sab me
+// Pehle problem: Upar wala box (Qty x Rate + Total) change ho jata tha, par Edit ke andar wale dono box (Qty box + Rate box) purane hi reh jaate the - jaise Steel me Tata pe 65 aane ke baad bhi Edit box me 68 pada rehta tha
+// Ab: Company badalte hi dono box bhi usi company ke naye Qty + Rate se update honge
+export const EDIT_BOTH_BOX_SYNC_ALL = true;
+export const EDIT_BOX_QTY_RATE_SYNC_ON_COMPANY_CHANGE = true;
+// Helper - Company badalne par dono box ke liye naya Qty + Rate nikalna
+// Qty: mat.qty hi rahega (company badalne par qty nahi badlegi, sirf rate badlega) - jab tak mat me company wise qty alag se na di ho
+// Rate: mat.baseRate * mult (company ka multiplier) - manual / custom / edited rate hat jayega
+export function getEditBoxesForCompany(mat: any, newCompany: string) {
+  const idx = (mat?.companies || []).indexOf(newCompany);
+  const mult = idx >= 0 ? (mat?.mult?.[idx] ?? 1) : 1;
+  const freshRate = Math.round((mat?.baseRate || mat?.rate || 0) * mult);
+  const freshQty = mat?.qty ?? 0;
+  return { qty: freshQty, rate: freshRate, qtyStr: String(freshQty), rateStr: String(freshRate) };
+}
+// Helper - Page 2 me Edit Button ke andar company onClick me isi ko call karna hai - ye mat + dono box ka state ek saath update karega
+// Use: const updated = syncEditBothBoxesOnCompanyChange(mat, newCompany, setEditQty, setEditRate);
+// setEditQty(updated.qtyStr) + setEditRate(updated.rateStr) - dono box turant naye value se bhar jayenge
+export function syncEditBothBoxesOnCompanyChange(mat: any, newCompany: string) {
+  const boxes = getEditBoxesForCompany(mat, newCompany);
+  const cleared = clearManualRateOnCompanyChange_ABuildWise(mat, newCompany);
+  return { ...cleared, qty: boxes.qty, rate: boxes.rate, editQty: boxes.qtyStr, editRate: boxes.rateStr, editQtyStr: boxes.qtyStr, editRateStr: boxes.rateStr, qtyBox: boxes.qtyStr, rateBox: boxes.rateStr };
+}
+// Helper - Page 2 me Edit Dialog kholte time dono box ko selected company se bharne ke liye
+export function initEditBothBoxes(mat: any) {
+  return { editQty: String(mat?.qty ?? ""), editRate: String(mat?.rate ?? ""), qtyBox: String(mat?.qty ?? ""), rateBox: String(mat?.rate ?? "") };
+}
+
 const COMPANY = { name: "ABuildWise Construction" };
 
 // NEW - Har Item Ka Market Rate - Omerga / Nagpur Sab Ke Liye Same Base - Tu Edit Kar Sakta Hai
@@ -407,12 +436,17 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
     mk("lift", "Lift", storeysNum > 1 ? 1 : 0, 850000 * fCity, "lift", false, "Nos", 0, "1 No if G+1+"),
   ];
   return all.filter(m => !(m.id === "lift" && m.qty === 0));
-};// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
+};
+// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
 // ===== NAYA FIX - 07 DEC 2026 - PURANA CODE KATA NAHI HAI - HAR EDIT BUTTON ME LAGEGA =====
 // FIX 1 - HAR EDIT BUTTON ME 2 LINE BOX - BOX BAHAR NAHI JAYEGA - Line 1 = Qty + Rate, Line 2 = Save + X
 // FIX 2 - COMPANY BADALNE PE RATE BADLEGA - HAR EDIT BUTTON ME - 359 chipkega nahi, ACC pe 345 aayega - 294 Qty same rahegi
 // FIX 3 - CLEAR BOQ - Excavation, PCC, Foundation, RCC Column, Beam, Slab, Brickwork, Plaster, Flooring alag-alag - Vivad nahi hoga
 // FIX 4 - TOTAL KAMI - Rs.4857 - Per Sqft Rs.3.30 - Lock nahi karna, pehle puri Kami dekh ke final karenge
+// ===== FINAL FIX - PAGE 2 - HAR EDIT BUTTON ME COMPANY CHANGE PAR DONO BOX (QTY + RATE) BHI CHANGE HONGE - PURANA CODE KATA NAHI HAI =====
+// Pehle problem: Upar wala box (Qty x Rate + Total) change ho jata tha - jaise Steel me Kamdhenu 68 se Tata 65 ho jata tha, Total 270232 se 258310 ho jata tha - par Edit ke andar wale dono box (Qty box + Rate box) purane hi reh jaate the - dono photo me Edit box me 68 hi pada tha
+// Ab fix: changeCompany() me hi dono box bhi sync honge - agar usi item ka Edit khula hai to eQty + eMatRate dono turant naye company ke Qty + Rate se bhar jayenge - Cement / Steel / Sand / Aggregate / Bricks / Electrical / Plumbing / Tiles / Marble / Paint / Waterproofing / Doors / Windows / Railing / POP / Sanitary sab me same lagega
+// Logic: Page 1 wale syncEditBothBoxesOnCompanyChange + getEditBoxesForCompany ko hi use karenge - manual rate hat jayega, naya company rate aayega, Qty same rahegi
 export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
@@ -546,6 +580,17 @@ export default function Page(){
     // NAYA FIX - HAR EDIT BUTTON ME - Company badalte hi Manual Rate hat jayega - 359 chipkega nahi, ACC pe 345 aayega - Qty 294 same rahegi
     const nm = mats.map(m=>{ if(m.id!==matId) return m; const synced = clearManualRateOnCompanyChange_ABuildWise(m, m.companies[idx]); editedIds.current.add(m.id); return synced; });
     setMats(nm);
+    // FINAL FIX - HAR EDIT BUTTON ME DONO BOX SYNC - Company badalte hi Edit ke andar wale dono box bhi naye Qty + Rate se bhar jayenge - purana 68 chipkega nahi, Tata pe 65 aayega
+    const changedMat = nm.find(m=>m.id===matId);
+    if(changedMat){
+      const boxes = getEditBoxesForCompany(changedMat, changedMat.company);
+      // Agar usi item ka Edit khula hua hai (editMat usi item ka hai) to dono box turant update karo
+      if(editMat !== null && list[editMat] && list[editMat].id === matId){
+        setEQty(boxes.qtyStr);
+        setEMatRate(boxes.rateStr);
+      }
+      // Agar Edit khula nahi hai to bhi next time Edit kholne par sahi Qty + Rate aayega kyunki mats me hi naya rate save ho gaya hai
+    }
   };
   const savePkg = ()=>{ const r=parseInt(eRate); if(!r||r<=0) return alert(lang==="hi" ? "Sahi Rate dalo" : "Enter Correct Rate"); setPkgOverride(p=>({...p,[editPkg as string]:r})); setEditPkg(null); };
   const saveMat = (idx:number)=>{ const q=parseInt(eQty), r=parseInt(eMatRate); if(!q||!r) return; const nm=[...mats]; const realIdx = mats.findIndex(m=>m===list[idx]); nm[realIdx]={...nm[realIdx],qty:q,rate:r}; editedIds.current.add(nm[realIdx].id); setMats(nm); setEditMat(null); setEditPkg(null); };
@@ -911,7 +956,6 @@ export default function Page(){
   );
 }
 // ===== PAGE 2 END - FINAL =====
-
 function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const canvasRef = useRef<any>(null);
   const [isDrawing, setIsDrawing] = useState(false);
