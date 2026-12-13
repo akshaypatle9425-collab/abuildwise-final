@@ -94,6 +94,15 @@ export function initEditBothBoxes(mat: any) {
   return { editQty: String(mat?.qty ?? ""), editRate: String(mat?.rate ?? ""), qtyBox: String(mat?.qty ?? ""), rateBox: String(mat?.rate ?? "") };
 }
 
+// ===== FINAL FIX - 13 DEC 2026 - 359 LOCK HATANA + MULT EK KARNA + ASLI MARKET RATE - PURANA CODE KATA NAHI HAI =====
+// FIX 5 - 359 LOCK HATANA - Pehle getSingleRate Cement ko hamesha 359 aur Steel ko 68 pe lock kar deta tha - Omerga me 375 aane par bhi 359 dikhta tha - Ab lock hat gaya, API / Sheet wala rate hi aayega - Omerga 375, Nagpur 355, Pune 360
+// FIX 6 - MULT EK KARNA - TSX ka MULT = [1, 0.96, 1.07, 0.90] hi final hai - TS wale route.ts ka STEEL / CEMENT MULT bhi isi se match karega - Tata 0.96 = Kamdhenu 68 -> Tata 65, ACC 0.96 = UltraTech 359 -> ACC 345
+// FIX 7 - ASLI MARKET RATE - Nakli example-verified.com hatake Google Sheet wali asli API lagegi - route.ts me getVerifiedMaterial ko Sheet se badla hai - Tu Sheet me rate badlega, app me live aayega
+export const MARKET_RATE_LOCK_REMOVED = true;
+export const MARKET_RATE_USE_API_SHEET = true;
+export const MULT_FINAL_SYNC_TSX_TS = [1, 0.96, 1.07, 0.90];
+// getSingleRate ka lock neeche hataya hai - wahan fallback hi return hoga - SINGLE_RATE_FIXED ab sirf backup ke liye rakha hai, lock ke liye nahi
+
 const COMPANY = { name: "ABuildWise Construction" };
 
 // NEW - Har Item Ka Market Rate - Omerga / Nagpur Sab Ke Liye Same Base - Tu Edit Kar Sakta Hai
@@ -140,7 +149,8 @@ export function getSingleQuoteNo(existing: string | undefined | null, clientKey:
 }
 
 export const SINGLE_RATE_FIXED = { cement: 359, steel: 68 };
-export function getSingleRate(matId: string, fallback: number) { if (matId === "cement") return SINGLE_RATE_FIXED.cement; if (matId === "steel") return SINGLE_RATE_FIXED.steel; return fallback; }
+// FINAL FIX - 359 LOCK HATAYA - Pehle ye cement ko 359 aur steel ko 68 pe lock karta tha - Ab fallback hi return karega - API / Sheet wala rate hi aayega - Omerga 375, Nagpur 355
+export function getSingleRate(matId: string, fallback: number) { return fallback; }
 export function getEffectiveRateFixed(pkgRate: number, built: number, subTotal: number) { if (!built) return pkgRate; const eff = subTotal / built; return Math.round(eff * 100) / 100; }
 export function calcGrandTotalFixed(subTotal: number, gstOn: boolean) { const gst = gstOn ? Math.round(subTotal * 0.18) : 0; const grand = subTotal + gst; return { subTotal, gst, grand, grandInWords: inWords(grand) }; }
 export const NO_COMPANY_CATS = ["mistri", "beldar", "curing", "contingency"];
@@ -437,7 +447,8 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
   ];
   return all.filter(m => !(m.id === "lift" && m.qty === 0));
 };
-// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
+
+function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {// ===== PAGE 2 START - FINAL CLEAN - NO ERROR - ABUILDWISE WORLD LEVEL =====
 // ===== NAYA FIX - 07 DEC 2026 - PURANA CODE KATA NAHI HAI - HAR EDIT BUTTON ME LAGEGA =====
 // FIX 1 - HAR EDIT BUTTON ME 2 LINE BOX - BOX BAHAR NAHI JAYEGA - Line 1 = Qty + Rate, Line 2 = Save + X
 // FIX 2 - COMPANY BADALNE PE RATE BADLEGA - HAR EDIT BUTTON ME - 359 chipkega nahi, ACC pe 345 aayega - 294 Qty same rahegi
@@ -447,6 +458,10 @@ const BASE_MATS = (built: number, cityRate: number, bhk: number, storeysNum: num
 // Pehle problem: Upar wala box (Qty x Rate + Total) change ho jata tha - jaise Steel me Kamdhenu 68 se Tata 65 ho jata tha, Total 270232 se 258310 ho jata tha - par Edit ke andar wale dono box (Qty box + Rate box) purane hi reh jaate the - dono photo me Edit box me 68 hi pada tha
 // Ab fix: changeCompany() me hi dono box bhi sync honge - agar usi item ka Edit khula hai to eQty + eMatRate dono turant naye company ke Qty + Rate se bhar jayenge - Cement / Steel / Sand / Aggregate / Bricks / Electrical / Plumbing / Tiles / Marble / Paint / Waterproofing / Doors / Windows / Railing / POP / Sanitary sab me same lagega
 // Logic: Page 1 wale syncEditBothBoxesOnCompanyChange + getEditBoxesForCompany ko hi use karenge - manual rate hat jayega, naya company rate aayega, Qty same rahegi
+// ===== FINAL FIX - 13 DEC 2026 - 359 LOCK HATANA + MULT EK + ASLI MARKET RATE - PURANA CODE KATA NAHI HAI =====
+// FIX 5 - 359 LOCK HATANA - Page 1 me getSingleRate ab fallback hi return karega - isliye Page 2 ke rebuildBOQ me bhi 359 / 68 lock nahi lagega - Omerga me Cement 375, Nagpur me 355 aayega
+// FIX 6 - MULT EK KARNA - TSX MULT [1, 0.96, 1.07, 0.90] hi final hai - TS route.ts ka MULT bhi isi se match kiya hai - Tata 0.96, ACC 0.96
+// FIX 7 - ASLI MARKET RATE - Route TS me example-verified.com hatake Google Sheet wali asli API lagi hai - Page 2 ka load() ab j.cementRate / j.steelRate / j.editBothBoxes se bhi rate lega - Sheet me rate badalte hi app me live aayega
 export default function Page(){
   const [lang,setLang] = useState<Lang>("en");
   const t = T[lang];
@@ -744,6 +759,11 @@ export default function Page(){
         if(j?.materials?.steel) setMarketSteel(Number(j.materials.steel));
         if(j?.market?.cement) setMarketCement(Number(j.market.cement));
         if(j?.market?.steel) setMarketSteel(Number(j.market.steel));
+        // FINAL FIX - ASLI MARKET RATE - Route TS se cementRate / steelRate / editBothBoxes bhi lega - Sheet wala rate hi aayega - Omerga 375, Nagpur 355
+        if(j?.cementRate) setMarketCement(Number(j.cementRate));
+        if(j?.steelRate) setMarketSteel(Number(j.steelRate));
+        if(j?.editBothBoxes?.cement?.rate) setMarketCement(Number(j.editBothBoxes.cement.rate));
+        if(j?.editBothBoxes?.steel?.rate) setMarketSteel(Number(j.editBothBoxes.steel.rate));
         if(j?.rateSource?.currency?.usdInr) setUsdInr(j.rateSource.currency.usdInr);
       }catch(e){}
     };
@@ -956,7 +976,6 @@ export default function Page(){
   );
 }
 // ===== PAGE 2 END - FINAL =====
-function SignatureBox({ label, value, onChange, hint, clearLabel }: any) {
   const canvasRef = useRef<any>(null);
   const [isDrawing, setIsDrawing] = useState(false);
   const getPos = (e: any, canvas: any) => { const rect = canvas.getBoundingClientRect(); const cx = e.touches ? e.touches[0].clientX : e.clientX; const cy = e.touches ? e.touches[0].clientY : e.clientY; return { x: (cx - rect.left) * (canvas.width / rect.width), y: (cy - rect.top) * (canvas.height / rect.height) }; };
